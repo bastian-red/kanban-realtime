@@ -31,6 +31,7 @@
 # Usage: ./scripts/e2e.sh [playwright args...]
 #   ./scripts/e2e.sh --headed
 #   ./scripts/e2e.sh a11y.spec.ts
+#   E2E_API_PORT=4010 E2E_REALTIME_PORT=4110 E2E_WEB_PORT=3010 ./scripts/e2e.sh   # 4000/4100/3000 taken
 # Assumes Postgres and Redis are up: docker compose -f infra/docker-compose.yml up -d
 set -euo pipefail
 
@@ -66,6 +67,25 @@ if [[ -f .env ]]; then
   # shellcheck disable=SC1091
   . ./.env
   set +a
+fi
+
+# E2E_API_PORT / E2E_REALTIME_PORT / E2E_WEB_PORT move the lane off 4000 / 4100
+# / 3000 when another stack holds them. They win over .env (sourced above), and
+# every URL that names one of those ports is re-derived from them, the browser
+# bundle's NEXT_PUBLIC_* and Auth.js's AUTH_URL included: a stale one would point
+# the board's socket or the sign-in redirect at the other stack.
+if [[ -n "${E2E_API_PORT:-}" ]]; then
+  export API_PORT="$E2E_API_PORT" API_BASE_URL="http://localhost:${E2E_API_PORT}"
+  export NEXT_PUBLIC_API_BASE_URL="$API_BASE_URL"
+fi
+if [[ -n "${E2E_REALTIME_PORT:-}" ]]; then
+  export REALTIME_PORT="$E2E_REALTIME_PORT" REALTIME_BASE_URL="http://localhost:${E2E_REALTIME_PORT}"
+  export NEXT_PUBLIC_REALTIME_URL="$REALTIME_BASE_URL"
+  unset REALTIME_BASE_URL_2
+fi
+if [[ -n "${E2E_WEB_PORT:-}" ]]; then
+  export WEB_PORT="$E2E_WEB_PORT" APP_BASE_URL="http://localhost:${E2E_WEB_PORT}"
+  export AUTH_URL="$APP_BASE_URL"
 fi
 
 # Defaults match .env.example so the lane runs on a CI runner with service

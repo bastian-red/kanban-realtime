@@ -46,6 +46,15 @@ async function shot(page: Page, name: string): Promise<void> {
   // mid-transform shows a card floating between two columns, which reads as a
   // rendering bug rather than as a drag.
   await page.waitForTimeout(400);
+  // No frame may show test plumbing. An epoch-milliseconds number (13 digits,
+  // the shape `Date.now()` produces) in visible text is a leaked uniqueness
+  // suffix, never something a person would type.
+  // innerText skips form fields, and a typed value is as visible as any label.
+  const fields = await page
+    .locator('input:not([type=hidden]), textarea')
+    .evaluateAll((els) => els.map((el) => (el as HTMLInputElement).value).join(' '));
+  const visible = `${await page.locator('body').innerText()} ${fields}`;
+  expect(visible, `frame "${name}" shows a timestamp`).not.toMatch(/\b1\d{12}\b/);
   await page.screenshot({ path: file, fullPage: false });
 }
 
@@ -59,14 +68,17 @@ test.describe('demo capture', () => {
     await signIn(page, ANA.email);
     await shot(page, 'boards');
 
-    // Unique per run. The board is built through the UI against a database this
-    // script does not reset between attempts, so a fixed name means a second run
-    // adds its columns to the first run's board and every column appears twice.
-    const boardName = `Launch week ${Date.now()}`;
+    // A fixed, human name: this frame is the README's first impression, and an
+    // earlier `Launch week ${Date.now()}` showed "Launch week 1786371392873",
+    // which reads as leaked test data. A fixed name cannot collide: e2e.sh
+    // reseeds before every run, and the seed deletes every board Ana belongs to
+    // (packages/db/prisma/seed.ts, teardown step 1).
+    const boardName = 'Launch week';
     await createBoard(page, boardName, ['Backlog', 'In progress', 'Done']);
     await addCard(page, 'Backlog', 'Write the release notes');
     await addCard(page, 'Backlog', 'Cut the 1.0 tag');
     const card = await addCard(page, 'In progress', 'Wire the presence bar');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(boardName);
     await shot(page, 'board');
 
     // A second person, so the presence bar has somebody in it and the drag has
