@@ -199,7 +199,7 @@ transports two chances to disagree about a write.
 
 ## Running it
 
-Needs Node 20, pnpm 9 and Docker.
+Needs Node 24, pnpm 9 and Docker.
 
 ```bash
 git clone https://github.com/bastian-red/kanban-realtime.git
