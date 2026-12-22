@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { DM_Mono, Manrope, Sora } from 'next/font/google';
+import localFont from 'next/font/local';
 import type { ReactNode } from 'react';
 
 import { appBaseUrl } from '../lib/config';
@@ -22,28 +22,35 @@ import './globals.css';
  * Manrope is the interface face -- its digits and its `l`/`1` stay separable at
  * 14px, which is where card titles live. DM Mono carries every number a reader
  * compares: WIP counts, card versions, latencies on /status.
+ *
+ * The faces are self-hosted latin-subset woff2 files, committed in
+ * `app/fonts/<Face>/` beside their SIL Open Font License. `next/font/google`
+ * downloads them during `next build` instead, and CI failed on that fetch
+ * intermittently: a build that depends on a third party is not reproducible.
+ * `lib/identity.test.ts` and `web/scripts/identity-distinct.mjs` read the face
+ * names from the single-quoted `./fonts/<Face>/` paths below, so keep that shape.
  */
-const display = Sora({
-  subsets: ['latin'],
+const display = localFont({
+  src: [{ path: './fonts/Sora/sora-latin-wght-normal.woff2', weight: '100 800', style: 'normal' }],
   display: 'swap',
   variable: '--font-display',
-  // Only the weight the stylesheet asks for. Every unused weight is a font file
-  // a reader downloads for nothing.
-  weight: ['600'],
 });
 
-const ui = Manrope({
-  subsets: ['latin'],
+const ui = localFont({
+  src: [
+    { path: './fonts/Manrope/manrope-latin-wght-normal.woff2', weight: '200 800', style: 'normal' },
+  ],
   display: 'swap',
   variable: '--font-ui',
-  weight: ['400', '500', '600'],
 });
 
-const mono = DM_Mono({
-  subsets: ['latin'],
+const mono = localFont({
+  src: [
+    { path: './fonts/DM_Mono/dm-mono-latin-400-normal.woff2', weight: '400', style: 'normal' },
+    { path: './fonts/DM_Mono/dm-mono-latin-500-normal.woff2', weight: '500', style: 'normal' },
+  ],
   display: 'swap',
   variable: '--font-mono',
-  weight: ['400', '500'],
 });
 
 export const metadata: Metadata = {
