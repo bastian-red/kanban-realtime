@@ -19,7 +19,7 @@
   },
   "dependencies": {
     "@kan/shared": "workspace:*",
-    "ioredis": "^5.4.1"
+    "ioredis": "^5.4.2"
   },
   "devDependencies": {
     "@kan/config": "workspace:*",

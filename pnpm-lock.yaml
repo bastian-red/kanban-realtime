@@ -382,7 +382,7 @@ importers:
         specifier: workspace:*
         version: link:../../packages/shared
       ioredis:
-        specifier: ^5.4.1
+        specifier: ^5.4.2
         version: 5.11.1
     devDependencies:
       '@kan/config':
