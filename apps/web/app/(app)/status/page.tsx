@@ -121,29 +121,31 @@ export default async function StatusPage(): Promise<JSX.Element> {
             {entry.error && <p className="notice notice-error">! {entry.error}</p>}
 
             {entry.health && (
-              <table className="table">
-                <caption className="visually-hidden">Dependency checks for {entry.name}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Dependency</th>
-                    <th scope="col">State</th>
-                    <th scope="col">Latency</th>
-                    <th scope="col">Detail</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {entry.health.checks.map((check) => (
-                    <tr key={check.name}>
-                      <th scope="row">{check.name}</th>
-                      <td className={check.status === 'ok' ? 'status-ok' : 'status-fail'}>
-                        {check.status}
-                      </td>
-                      <td className="num">{check.latencyMs}ms</td>
-                      <td className="muted">{check.detail ?? '—'}</td>
+              <div className="table-wrap">
+                <table className="table">
+                  <caption className="visually-hidden">Dependency checks for {entry.name}</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Dependency</th>
+                      <th scope="col">State</th>
+                      <th scope="col">Latency</th>
+                      <th scope="col">Detail</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {entry.health.checks.map((check) => (
+                      <tr key={check.name}>
+                        <th scope="row">{check.name}</th>
+                        <td className={check.status === 'ok' ? 'status-ok' : 'status-fail'}>
+                          {check.status}
+                        </td>
+                        <td className="num">{check.latencyMs}ms</td>
+                        <td className="muted">{check.detail ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
         ))}

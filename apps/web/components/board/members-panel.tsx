@@ -53,76 +53,78 @@ export function MembersPanel({
       <h2 id="members-heading">Members</h2>
       <Notice result={result} />
 
-      <table className="table">
-        <caption className="visually-hidden">People on this board and their roles</caption>
-        <thead>
-          <tr>
-            <th scope="col">Person</th>
-            <th scope="col">Role</th>
-            <th scope="col">May</th>
-            {canManage && <th scope="col">Actions</th>}
-          </tr>
-        </thead>
-        <tbody>
-          {members.map((member) => (
-            <tr key={member.userId}>
-              <th scope="row">
-                {member.name}
-                {member.userId === currentUserId && <span className="muted"> (you)</span>}
-                <span className="activity-when">{member.email}</span>
-              </th>
-              <td>
-                <span className="role-tag">{member.role}</span>
-              </td>
-              <td className="muted">{describeRole(member.role)}</td>
-              {canManage && (
-                <td>
-                  {member.role === 'OWNER' ? (
-                    // Not a disabled control: there is nothing to enable. The
-                    // owner is the board's only unremovable member, and a greyed
-                    // button implies a permission somebody might acquire.
-                    <span className="muted">—</span>
-                  ) : (
-                    <div className="row">
-                      <label className="visually-hidden" htmlFor={`role-${member.userId}`}>
-                        Role for {member.name}
-                      </label>
-                      <select
-                        id={`role-${member.userId}`}
-                        value={member.role}
-                        disabled={pending}
-                        onChange={(event) =>
-                          run(() =>
-                            updateMemberRoleAction(
-                              boardId,
-                              member.userId,
-                              event.target.value as BoardRole,
-                            ),
-                          )
-                        }
-                      >
-                        {BOARD_ROLES.filter((role) => role !== 'OWNER').map((role) => (
-                          <option key={role} value={role}>
-                            {role}
-                          </option>
-                        ))}
-                      </select>
-                      <button
-                        type="button"
-                        className="button button-small"
-                        disabled={pending}
-                        onClick={() => run(() => removeMemberAction(boardId, member.userId))}
-                      >
-                        Remove<span className="visually-hidden"> {member.name}</span>
-                      </button>
-                    </div>
-                  )}
-                </td>
-              )}
+      <div className="table-wrap">
+        <table className="table">
+          <caption className="visually-hidden">People on this board and their roles</caption>
+          <thead>
+            <tr>
+              <th scope="col">Person</th>
+              <th scope="col">Role</th>
+              <th scope="col">May</th>
+              {canManage && <th scope="col">Actions</th>}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {members.map((member) => (
+              <tr key={member.userId}>
+                <th scope="row">
+                  {member.name}
+                  {member.userId === currentUserId && <span className="muted"> (you)</span>}
+                  <span className="activity-when">{member.email}</span>
+                </th>
+                <td>
+                  <span className="role-tag">{member.role}</span>
+                </td>
+                <td className="muted">{describeRole(member.role)}</td>
+                {canManage && (
+                  <td>
+                    {member.role === 'OWNER' ? (
+                      // Not a disabled control: there is nothing to enable. The
+                      // owner is the board's only unremovable member, and a greyed
+                      // button implies a permission somebody might acquire.
+                      <span className="muted">—</span>
+                    ) : (
+                      <div className="row">
+                        <label className="visually-hidden" htmlFor={`role-${member.userId}`}>
+                          Role for {member.name}
+                        </label>
+                        <select
+                          id={`role-${member.userId}`}
+                          value={member.role}
+                          disabled={pending}
+                          onChange={(event) =>
+                            run(() =>
+                              updateMemberRoleAction(
+                                boardId,
+                                member.userId,
+                                event.target.value as BoardRole,
+                              ),
+                            )
+                          }
+                        >
+                          {BOARD_ROLES.filter((role) => role !== 'OWNER').map((role) => (
+                            <option key={role} value={role}>
+                              {role}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          className="button button-small"
+                          disabled={pending}
+                          onClick={() => run(() => removeMemberAction(boardId, member.userId))}
+                        >
+                          Remove<span className="visually-hidden"> {member.name}</span>
+                        </button>
+                      </div>
+                    )}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       {canManage && (
         <form

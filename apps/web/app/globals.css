@@ -585,7 +585,10 @@ textarea {
   flex-wrap: wrap;
 }
 
+/* Positioned, so screen-reader-only text inside (absolutely positioned) scrolls with
+   the content instead of escaping the box and widening the page on a phone. */
 .board-columns {
+  position: relative;
   display: flex;
   gap: var(--s-4);
   align-items: flex-start;
@@ -1021,6 +1024,12 @@ textarea {
    Tables (members, status)
    ========================================================================== */
 
+/* Positioned for the same reason as `.board-columns`. */
+.table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -1136,6 +1145,16 @@ textarea {
 }
 
 @media (max-width: 900px) {
+  /* Stacked, the feed and the members panel would take the height of a one-screen
+     board and leave the columns a sliver. The page scrolls instead, and the columns
+     keep most of a screen. */
+  .board {
+    height: auto;
+  }
+  .board-columns {
+    flex: none;
+    height: 70vh;
+  }
   .board-body {
     flex-direction: column;
     padding-right: 0;
