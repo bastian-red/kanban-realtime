@@ -1,9 +1,11 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, type JSX } from 'react';
+import { useFormStatus } from 'react-dom';
 
 import { createBoardAction } from '../actions';
 import { Notice } from '../../../components/notice';
+import { keepFields } from '../../../lib/submit-form';
 
 /**
  * Create a board.
@@ -16,10 +18,16 @@ import { Notice } from '../../../components/notice';
  * who most need the label, and it is not an accessible name.
  */
 export function NewBoardForm(): JSX.Element {
-  const [result, action] = useFormState(createBoardAction, null);
+  const [result, action] = useActionState(createBoardAction, null);
 
   return (
-    <form action={action} className="panel" style={{ marginBottom: 'var(--s-6)' }} noValidate>
+    <form
+      action={action}
+      onSubmit={keepFields(action)}
+      className="panel"
+      style={{ marginBottom: 'var(--s-6)' }}
+      noValidate
+    >
       <Notice result={result} />
       <div className="row">
         <div className="field grow" style={{ marginBottom: 0 }}>

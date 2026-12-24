@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import type { ActionResult } from '../lib/action-result';
 
 /**

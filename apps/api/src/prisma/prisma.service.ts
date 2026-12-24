@@ -1,4 +1,4 @@
-import { PrismaClient } from '@kan/db';
+import { PrismaClient, prismaOptions } from '@kan/db';
 import {
   Inject,
   Injectable,
@@ -12,9 +12,9 @@ import type { ApiConfig } from '../config/config';
 /**
  * The one Prisma client in the process.
  *
- * The connection URL is passed explicitly rather than left to Prisma's own
- * `env("DATABASE_URL")` lookup. Both read the same variable, but only the
- * explicit form goes through `loadConfig`, which means the API fails at boot with
+ * The connection URL is passed explicitly rather than left to `prismaOptions()`'s
+ * own `DATABASE_URL` lookup. Both read the same variable, but only the explicit
+ * form goes through `loadConfig`, which means the API fails at boot with
  * a message naming the variable instead of failing on the first query with a
  * connection error that names a host of `undefined`.
  */
@@ -24,7 +24,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
 
   constructor(@Inject(API_CONFIG) config: ApiConfig) {
     super({
-      datasources: { db: { url: config.databaseUrl } },
+      ...prismaOptions(config.databaseUrl),
       log: config.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
     });
   }
@@ -40,8 +40,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
   /**
    * Close the Nest application when Node is about to exit.
    *
-   * Prisma 5's `$on('beforeExit')` is not available on the default library
-   * engine, so this hooks Node's own event instead. Without it, an interrupted
+   * Prisma has no `beforeExit` event of its own, so this hooks Node's instead. Without it, an interrupted
    * process leaves the HTTP server accepting requests while the client is being
    * torn down, and an in-flight import commit can lose its transaction.
    */

@@ -127,7 +127,15 @@ describe('signup', () => {
         Promise.reject(
           Object.assign(new Error('Unique constraint failed'), {
             code: 'P2002',
-            meta: { target: 'users_email_key' },
+            meta: {
+              driverAdapterError: {
+                cause: {
+                  originalCode: '23505',
+                  originalMessage:
+                    'duplicate key value violates unique constraint "users_email_key"',
+                },
+              },
+            },
           }),
         ),
     } as unknown as PrismaService);

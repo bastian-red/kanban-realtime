@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { activityPageSchema, boardSchema } from '@kan/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -28,13 +29,14 @@ export const metadata: Metadata = { title: 'Board' };
 export default async function BoardPage({
   params,
 }: {
-  params: { boardId: string };
+  params: Promise<{ boardId: string }>;
 }): Promise<JSX.Element> {
+  const { boardId } = await params;
   const user = await requireUser();
 
   let board;
   try {
-    board = await authedRequest(endpoints.board(params.boardId), boardSchema);
+    board = await authedRequest(endpoints.board(boardId), boardSchema);
   } catch (error) {
     // The API answers 404 both for a board that does not exist and for one this
     // person is not a member of -- deliberately, so board ids cannot be used to
@@ -45,7 +47,7 @@ export default async function BoardPage({
   }
 
   const activity = await authedRequest(
-    endpoints.activity(params.boardId, { limit: 25 }),
+    endpoints.activity(boardId, { limit: 25 }),
     activityPageSchema,
   );
 

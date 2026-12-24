@@ -32,15 +32,23 @@ import {
 // --- Auth ------------------------------------------------------------------
 
 export const credentialsSchema = z.object({
-  email: z.string().email().max(320),
+  // Messages are spelled out on this schema and the next because the signup form
+  // shows them as they are.
+  email: z.string().email('Invalid email').max(320, 'String must contain at most 320 character(s)'),
   // Length only. A composition rule ("one symbol, one digit") measurably pushes
   // people toward `Password1!`, and NIST 800-63B has recommended against them
   // since 2017. Length is the property that matters.
-  password: z.string().min(10).max(200),
+  password: z
+    .string()
+    .min(10, 'String must contain at least 10 character(s)')
+    .max(200, 'String must contain at most 200 character(s)'),
 });
 
 export const signupSchema = credentialsSchema.extend({
-  name: z.string().min(1).max(120),
+  name: z
+    .string()
+    .min(1, 'String must contain at least 1 character(s)')
+    .max(120, 'String must contain at most 120 character(s)'),
   timeZone: z.string().min(1).max(64).optional(),
 });
 

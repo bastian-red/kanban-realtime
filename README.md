@@ -3,7 +3,7 @@
 [![CI](https://github.com/bastian-red/kanban-realtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bastian-red/kanban-realtime/actions/workflows/ci.yml)
 
 Boards, lists and cards with drag and drop, live sync across every open browser,
-presence, per-board roles and a permanent activity history. Next.js 14, NestJS 10 and a
+presence, per-board roles and a permanent activity history. Next.js 16, NestJS 11 and a
 Socket.io gateway over PostgreSQL 16 and Redis 7, in a pnpm/Turborepo monorepo.
 
 The interesting part is not the CRUD. It is that **every way two people using one board at
@@ -161,13 +161,13 @@ replaced a 150ms sleep that failed 3 runs in 45 on a single core.
 
 ```
                     ┌──────────────┐
-   browser ────────▶│  apps/web    │  Next.js 14, Auth.js session
+   browser ────────▶│  apps/web    │  Next.js 16, Auth.js session
       │             │  :3000       │  mints a short-lived HS256 service token
       │             └──────┬───────┘
       │ WebSocket          │ HTTP + Bearer
       ▼                    ▼
 ┌──────────────┐    ┌──────────────┐
-│apps/realtime │    │  apps/api    │  NestJS 10, holds no session
+│apps/realtime │    │  apps/api    │  NestJS 11, holds no session
 │  :4100 :4101 │    │  :4000       │
 └──────┬───────┘    └──────┬───────┘
        │                   │
@@ -242,21 +242,21 @@ docker compose -f infra/docker-compose.yml --profile app up -d --build
 Five lanes, different budgets.
 
 ```bash
-pnpm test                  # gate lane: 686 unit tests, no network, no database
+pnpm test                  # gate lane: 689 unit tests, no network, no database
 pnpm env:contract          # the environment contract, free and instant
 pnpm scan:invisible        # a character you cannot see is a bug you cannot review
 ./scripts/dev-smoke.sh     # boots the documented `pnpm dev` and asserts a live board
 ./scripts/integration.sh   # real Postgres, real Redis, TWO gateway processes
-./scripts/e2e.sh           # Playwright: Chromium + Firefox, 90 specs including axe
+./scripts/e2e.sh           # Playwright: Chromium + Firefox, 98 specs including axe
 ```
 
 | Lane        | Count | What only it can prove                                                |
 | ----------- | ----- | --------------------------------------------------------------------- |
-| Unit        | 686   | ordering arithmetic, the permission matrix, the board reducer         |
+| Unit        | 689   | ordering arithmetic, the permission matrix, the board reducer         |
 | Environment | 1     | every name the code reads is declared and documented                  |
 | Dev smoke   | 1     | the README's own command produces a working, live app                 |
 | Integration | 19    | concurrency, the optimistic lock, cross-replica delivery, TTLs        |
-| E2E         | 90    | the flows a person performs, in two engines, with zero axe violations |
+| E2E         | 98    | the flows a person performs, in two engines, with zero axe violations |
 
 Three things this suite does deliberately:
 

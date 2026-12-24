@@ -1,9 +1,11 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, type JSX } from 'react';
+import { useFormStatus } from 'react-dom';
 
 import { signUpAction } from '../actions';
 import { Notice } from '../../../components/notice';
+import { keepFields } from '../../../lib/submit-form';
 
 /**
  * The sign-up form.
@@ -18,10 +20,10 @@ import { Notice } from '../../../components/notice';
  * rule when the field is focused rather than leaving it as text somewhere nearby.
  */
 export function SignupForm(): JSX.Element {
-  const [result, action] = useFormState(signUpAction, null);
+  const [result, action] = useActionState(signUpAction, null);
 
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={keepFields(action)} noValidate>
       <Notice result={result} />
 
       <div className="field">

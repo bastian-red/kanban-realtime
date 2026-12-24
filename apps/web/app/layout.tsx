@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
-import type { ReactNode } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import { appBaseUrl } from '../lib/config';
 import './globals.css';

@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { realtimeHealthSchema, type RealtimeHealth } from '@kan/shared';
 import type { Metadata } from 'next';
 

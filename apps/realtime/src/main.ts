@@ -16,7 +16,7 @@
  */
 import { createServer } from 'node:http';
 
-import { PrismaClient } from '@kan/db';
+import { PrismaClient, prismaOptions } from '@kan/db';
 import Redis from 'ioredis';
 import { Server } from 'socket.io';
 
@@ -78,7 +78,7 @@ async function bootstrap(): Promise<void> {
   assertBootable(config);
 
   const prisma = new PrismaClient({
-    datasources: { db: { url: config.databaseUrl } },
+    ...prismaOptions(config.databaseUrl),
     log: config.nodeEnv === 'development' ? ['warn', 'error'] : ['error'],
   });
   // Eagerly. Prisma connects lazily on the first query otherwise, which means an

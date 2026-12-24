@@ -56,9 +56,7 @@ export function tokenFor(user: SessionUser): string {
  */
 export async function authedRequest<T>(
   path: string,
-  // See `apiRequest`: the three-parameter form is what lets a transforming
-  // schema through with its output type intact.
-  schema: z.ZodType<T, z.ZodTypeDef, unknown> | null,
+  schema: z.ZodType<T> | null,
   options: RequestOptions = {},
 ): Promise<T> {
   const user = await requireUser();

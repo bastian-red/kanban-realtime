@@ -15,7 +15,7 @@ import {
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import type { Ack, Activity, Board, Card, SessionUser } from '@kan/shared';
 import { CLIENT_EVENTS, can, dueFor as computeDue, today } from '@kan/shared';
-import { useCallback, useMemo, useReducer, useState } from 'react';
+import { useCallback, useMemo, useReducer, useState, type JSX } from 'react';
 
 import { neighboursFor, reduce, type BoardEvent } from '../../lib/board-state';
 import {

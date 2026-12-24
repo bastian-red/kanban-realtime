@@ -166,7 +166,7 @@ export class PresenceStore {
     const live: StoredEntry[] = [];
 
     for (const [socketId, value] of Object.entries(raw)) {
-      let entry: StoredEntry | null = null;
+      let entry: StoredEntry | null;
       try {
         entry = JSON.parse(value) as StoredEntry;
       } catch {

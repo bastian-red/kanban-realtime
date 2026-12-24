@@ -20,14 +20,15 @@
     "ioredis": "^5.4.2",
     "jsonwebtoken": "^9.0.2",
     "socket.io": "^4.8.4",
-    "zod": "^3.23.8"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@kan/config": "workspace:*",
     "@types/jsonwebtoken": "^9.0.7",
-    "@types/node": "^20.17.6",
+    "@types/node": "^24.0.0",
     "socket.io-client": "^4.8.4",
     "typescript": "^5.6.3",
-    "vitest": "^2.1.8"
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
   }
 }

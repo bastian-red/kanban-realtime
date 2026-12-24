@@ -29,13 +29,14 @@
  * multi-line object would break those greps, and the failure would be a check
  * that silently asserts nothing.
  */
+import './load-env';
 import { keysBetween } from '@kan/ordering';
 import { initialsOf } from '@kan/shared';
 import { hashPassword } from '@kan/shared/server';
 
-import { PrismaClient, type BoardRole } from '../src';
+import { PrismaClient, prismaOptions, type BoardRole } from '../src';
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient(prismaOptions());
 
 // --- Read by scripts/dev-smoke.sh and scripts/seed-check.sh -----------------
 const DEMO_EMAIL = 'ana@kanban.local';

@@ -1,5 +1,5 @@
 import { BadRequestException, type ArgumentMetadata, type PipeTransform } from '@nestjs/common';
-import type { ZodError, ZodTypeAny, z } from 'zod';
+import type { ZodError, ZodType, z } from 'zod';
 
 /** One thing that was wrong with the request, and where. */
 export interface ValidationIssue {
@@ -33,13 +33,13 @@ export interface ValidationErrorBody {
  * fills in `limit`; a handler that read the raw query would be comparing a string
  * to a number.
  */
-export class ZodValidationPipe<T extends ZodTypeAny> implements PipeTransform<unknown, z.infer<T>> {
+export class ZodValidationPipe<T extends ZodType> implements PipeTransform<unknown, z.infer<T>> {
   constructor(private readonly schema: T) {}
 
   transform(value: unknown, _metadata?: ArgumentMetadata): z.infer<T> {
     const result = this.schema.safeParse(value);
     if (result.success) return result.data;
-    throw new BadRequestException(bodyFor(result.error));
+    throw new BadRequestException(bodyFor(result.error as ZodError<Record<string, unknown>>));
   }
 }
 
@@ -53,7 +53,7 @@ export class ZodValidationPipe<T extends ZodTypeAny> implements PipeTransform<un
  * across two fields, a union that matched nothing -- have no field to name, so
  * their path is the empty string.
  */
-export function bodyFor(error: ZodError): ValidationErrorBody {
+export function bodyFor(error: ZodError<Record<string, unknown>>): ValidationErrorBody {
   const flat = error.flatten();
   const errors: ValidationIssue[] = [];
 

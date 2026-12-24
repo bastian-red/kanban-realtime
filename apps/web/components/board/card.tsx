@@ -1,5 +1,6 @@
 'use client';
 
+import type { JSX } from 'react';
 import type { Card, Due } from '@kan/shared';
 import { dueLabel } from '@kan/shared';
 import { useSortable } from '@dnd-kit/sortable';

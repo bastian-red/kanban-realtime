@@ -1,14 +1,16 @@
 'use client';
 
-import { useFormState, useFormStatus } from 'react-dom';
+import { useActionState, type JSX } from 'react';
+import { useFormStatus } from 'react-dom';
 
 import { signInAction } from '../actions';
 import { Notice } from '../../../components/notice';
+import { keepFields } from '../../../lib/submit-form';
 
 /**
  * The sign-in form.
  *
- * `useFormState` rather than a hand-rolled `onSubmit`: the action runs on the
+ * `useActionState` rather than a hand-rolled `onSubmit`: the action runs on the
  * server, the form keeps working with JavaScript disabled, and the failure comes
  * back as a value rather than a thrown error that would unmount the form and take
  * the typing with it.
@@ -18,10 +20,10 @@ import { Notice } from '../../../components/notice';
  * account it belongs to.
  */
 export function LoginForm(): JSX.Element {
-  const [result, action] = useFormState(signInAction, null);
+  const [result, action] = useActionState(signInAction, null);
 
   return (
-    <form action={action} noValidate>
+    <form action={action} onSubmit={keepFields(action)} noValidate>
       <Notice result={result} />
 
       <div className="field">

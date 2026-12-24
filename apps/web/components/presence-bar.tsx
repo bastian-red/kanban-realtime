@@ -1,5 +1,6 @@
 'use client';
 
+import type { JSX } from 'react';
 import { presenceLabel, presenceSummary, type PresenceMember } from '@kan/shared';
 
 import type { ConnectionState } from '../lib/use-board-socket';

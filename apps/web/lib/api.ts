@@ -102,16 +102,10 @@ export async function apiRequest<T>(
   /**
    * The contract to parse the response with, or null for a 204.
    *
-   * `z.ZodType<T, z.ZodTypeDef, unknown>`, not `z.ZodType<T>`. The short form
-   * defaults the *input* type to `T` as well, which quietly excludes every schema
-   * whose input and output differ -- and `calendarDaySchema` is one: it takes a
-   * `string` and produces a branded `CalendarDay`. TypeScript cannot satisfy
-   * `ZodType<T, Def, T>` with it, so it infers `T` from the input side instead
-   * and every `dueOn` in the response comes back as a plain `string`. Nothing
-   * fails: the value is right, the brand is gone, and the next function that
-   * wants a `CalendarDay` demands a cast that puts the check back in a comment.
+   * `T` is the output type. `calendarDaySchema` takes a `string` and produces a
+   * branded `CalendarDay`, and the brand has to survive the call.
    */
-  schema: z.ZodType<T, z.ZodTypeDef, unknown> | null,
+  schema: z.ZodType<T> | null,
   options: RequestOptions = {},
 ): Promise<T> {
   const { json, raw, token, headers, ...init } = options;

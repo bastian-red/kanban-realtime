@@ -6,6 +6,7 @@ import {
   cardSchema,
   listSchema,
   moveCardSchema,
+  signupSchema,
   updateCardSchema,
   wipSchema,
 } from './board';
@@ -457,5 +458,16 @@ describe('a WIP state always carries its words', () => {
     // A list without a limit still has a WIP block, showing a plain count. Making
     // the whole field nullable would push a branch into every consumer.
     expect(wipSchema.parse({ state: 'none', label: '6 cards' }).state).toBe('none');
+  });
+});
+
+describe('signup', () => {
+  it('words its refusals for a person, because the form shows them as they are', () => {
+    const parsed = signupSchema.safeParse({ name: '', email: 'ana', password: 'short' });
+    expect(parsed.error?.issues.map((issue) => issue.message).sort()).toEqual([
+      'Invalid email',
+      'String must contain at least 1 character(s)',
+      'String must contain at least 10 character(s)',
+    ]);
   });
 });

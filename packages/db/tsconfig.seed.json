@@ -11,6 +11,6 @@
   "compilerOptions": {
     "noEmit": true
   },
-  "include": ["prisma/**/*.ts"],
+  "include": ["prisma/**/*.ts", "prisma.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

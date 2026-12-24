@@ -2,7 +2,7 @@
 
 import type { BoardRole, Member } from '@kan/shared';
 import { BOARD_ROLES, operationsFor } from '@kan/shared';
-import { useState, useTransition } from 'react';
+import { useState, useTransition, type JSX } from 'react';
 
 import {
   addMemberAction,
@@ -10,6 +10,7 @@ import {
   updateMemberRoleAction,
 } from '../../app/(app)/boards/[boardId]/member-actions';
 import type { ActionResult } from '../../lib/action-result';
+import { keepFields } from '../../lib/submit-form';
 import { Notice } from '../notice';
 
 /**
@@ -47,6 +48,9 @@ export function MembersPanel({
       void action().then(setResult);
     });
   };
+
+  const addMember = (formData: FormData): void =>
+    run(() => addMemberAction(boardId, null, formData));
 
   return (
     <section className="panel" aria-labelledby="members-heading">
@@ -127,10 +131,7 @@ export function MembersPanel({
       </div>
 
       {canManage && (
-        <form
-          className="row"
-          action={(formData) => run(() => addMemberAction(boardId, null, formData))}
-        >
+        <form className="row" action={addMember} onSubmit={keepFields(addMember)}>
           <div className="field grow" style={{ marginBottom: 0 }}>
             <label htmlFor="member-email">Add someone by email</label>
             <input id="member-email" name="email" type="email" required />

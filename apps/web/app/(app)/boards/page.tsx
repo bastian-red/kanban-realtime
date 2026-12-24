@@ -1,3 +1,4 @@
+import type { JSX } from 'react';
 import { boardSummarySchema } from '@kan/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';

@@ -26,7 +26,7 @@
  *     untested retry loop is a retry loop that infinite-loops the first time it
  *     runs in production.
  */
-import type { ActivityType, BoardRole } from '@kan/db';
+import { CARD_POSITION_UNIQUE, type ActivityType, type BoardRole } from '@kan/db';
 
 import type {
   ActivityRow,
@@ -85,13 +85,12 @@ export interface MemoryOptions {
 }
 
 /** The error Prisma raises for a unique violation, in the shape the guards read. */
-function positionCollisionError(): Error & { code: string; meta: { target: string[] } } {
-  const error = new Error(
-    'Unique constraint failed on the fields: (`list_id`,`position`)',
-  ) as Error & { code: string; meta: { target: string[] } };
-  error.code = 'P2002';
-  error.meta = { target: ['list_id', 'position'] };
-  return error;
+function positionCollisionError(): Error {
+  const originalMessage = `duplicate key value violates unique constraint "${CARD_POSITION_UNIQUE}"`;
+  return Object.assign(new Error('Unique constraint failed'), {
+    code: 'P2002',
+    meta: { driverAdapterError: { cause: { originalCode: '23505', originalMessage } } },
+  });
 }
 
 let sequence = 0;

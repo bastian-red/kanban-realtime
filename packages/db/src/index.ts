@@ -1,27 +1,36 @@
-import { PrismaClient } from '../generated/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 
-export * from '../generated/client';
-export { PrismaClient };
+export * from './generated/client';
+
+/** How long a query waits for a free connection, or for Postgres to answer at all. */
+const CONNECTION_TIMEOUT_MS = 10_000;
 
 /**
- * Error codes the services branch on.
+ * What every PrismaClient in this repo is constructed with.
  *
- * Two vocabularies, and confusing them fails silently rather than loudly.
- * Prisma's typed client reports its **own** codes -- `P2002` for a unique
- * violation -- while `$queryRaw` and `$executeRaw` surface the underlying
- * Postgres **SQLSTATE**, `23505`. A guard that checks only the SQLSTATE compiles,
- * type-checks, and never fires against an ordinary `create()`.
- *
- * For this app the consequence is the whole concurrency design. `moveCard()`
- * inserts a fractional index and retries when the unique index on
- * `(list_id, position)` rejects it, and the retry only happens if the catch
- * recognises the violation. A guard that misses one vocabulary turns a
- * recoverable collision -- two people dropping a card into the same gap in the
- * same millisecond -- into a 500 on the exact path the project exists to handle.
+ * The `pg` driver ignores `schema` and `connection_limit` in the URL, which Prisma's
+ * own engine used to read, and waits for a connection forever by default.
  */
-export const PRISMA_UNIQUE_VIOLATION = 'P2002';
-export const PRISMA_FOREIGN_KEY_VIOLATION = 'P2003';
+export function prismaOptions(url = process.env.DATABASE_URL): { adapter: PrismaPg } {
+  if (!url) throw new Error('DATABASE_URL is not set');
+  const params = new URL(url).searchParams;
+  const limit = Number(params.get('connection_limit'));
+  return {
+    adapter: new PrismaPg(
+      {
+        connectionString: url,
+        connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+        ...(limit > 0 && { max: limit }),
+      },
+      { schema: params.get('schema') ?? undefined },
+    ),
+  };
+}
+
+/** Prisma's own code for "no row to update". It has no Postgres error behind it. */
 export const PRISMA_NOT_FOUND = 'P2025';
+
+/** Postgres SQLSTATEs the services branch on. */
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
 export const PG_CHECK_VIOLATION = '23514';
@@ -30,10 +39,9 @@ export const PG_CHECK_VIOLATION = '23514';
  * Names of the invariants declared in `20260807121000_board_invariants` and by
  * Prisma's own `@@unique` attributes.
  *
- * Code that catches a constraint violation matches on these rather than on the
- * message text. Postgres error messages are localised and reworded between
- * versions, so a service that greps them breaks on an upgrade, in production, at
- * the exact moment it is trying to report a different error.
+ * Code that catches a constraint violation looks for these, not for the wording
+ * around them. Postgres messages are localised and reworded between versions, and
+ * the quoted constraint name is the part that does not change.
  *
  * The two `..._position_key` names are the load-bearing ones: they are what makes
  * a collision *observable*. Without them two cards silently share a position and
@@ -50,107 +58,49 @@ export const BOARD_MEMBER_UNIQUE = 'board_members_board_id_user_id_key';
 export const LABEL_NAME_UNIQUE = 'labels_board_id_name_key';
 export const USER_EMAIL_UNIQUE = 'users_email_key';
 
-interface PgError {
-  code?: string;
-  message?: string;
-  meta?: { constraint?: unknown; target?: unknown; message?: unknown; cause?: unknown };
-}
-
-function asError(err: unknown): PgError | null {
-  return typeof err === 'object' && err !== null ? (err as PgError) : null;
-}
-
 /**
- * The constraint an error is about.
+ * The Postgres error behind a Prisma one.
  *
- * Prisma reports it three different ways depending on how the write was made:
- * `meta.constraint` for raw SQL, `meta.target` as a string or as an array of
- * column names for the typed client. Normalising here means every call site asks
- * one question instead of three.
- *
- * The array form matters for this schema specifically. A `card.update()` that
- * trips the position index reports `meta.target: ['list_id', 'position']`, not
- * the index name, so a caller comparing against `cards_list_id_position_key`
- * would never match. `matches()` below uses `includes` for that reason, and the
- * constants above are named so that the column-name join is a substring of them.
+ * Prisma reports its own code (`P2002` for a unique violation, `P2010` for raw SQL)
+ * and keeps the driver's error under `meta`. A guard keyed on the wrong one
+ * type-checks, compiles and never fires. Here that costs the whole concurrency
+ * design: `moveCard()` retries only when its catch recognises the violation, so a
+ * recoverable collision (two people dropping a card into the same gap in the same
+ * millisecond) becomes a 500 on the exact path the project exists to handle.
  */
-function constraintName(err: PgError): string {
-  const constraint = err.meta?.constraint;
-  if (typeof constraint === 'string') return constraint;
-  if (Array.isArray(constraint)) return constraint.join(',');
-  const target = err.meta?.target;
-  if (typeof target === 'string') return target;
-  if (Array.isArray(target)) return target.join(',');
-  return typeof err.message === 'string' ? err.message : '';
+function pgError(err: unknown): { code?: string; message: string } {
+  const e = err as {
+    code?: string;
+    message?: string;
+    meta?: { driverAdapterError?: { cause?: { originalCode?: string; originalMessage?: string } } };
+  } | null;
+  const driver = e?.meta?.driverAdapterError?.cause;
+  return {
+    code: driver?.originalCode ?? e?.code,
+    message: driver?.originalMessage ?? e?.message ?? '',
+  };
 }
 
-/**
- * The SQLSTATE Postgres reported, wherever Prisma happened to put it.
- *
- * There is a third place. When Prisma has no typed code for a constraint kind it
- * raises a `PrismaClientUnknownRequestError` whose `code` is `undefined` and
- * whose message is the raw connector text:
- *
- *   Error occurred during query execution:
- *   ConnectorError(ConnectorError { user_facing_error: None, kind: QueryError(
- *     PostgresError { code: "23514", message: "new row for relation \"cards\"
- *     violates check constraint \"cards_position_format\"", ... }) })
- *
- * The SQLSTATE is right there, one level of quoting down. Reading it is not
- * message-grepping in the sense this file warns against: `code: "23514"` is a
- * stable, machine-written field name and a numeric code, not a localised
- * sentence, and the constraint name it is matched against comes from the same
- * structure.
- */
-function codeOf(err: PgError): string | null {
-  if (typeof err.code === 'string') return err.code;
-  if (typeof err.message !== 'string') return null;
-  return /\bcode:\s*"([0-9A-Z]{5})"/.exec(err.message)?.[1] ?? null;
-}
-
-function hasCode(err: PgError, ...codes: string[]): boolean {
-  const code = codeOf(err);
-  return code !== null && codes.includes(code);
-}
-
-function matches(err: PgError, constraint?: string): boolean {
-  if (constraint === undefined) return true;
-  const name = constraintName(err);
-  if (name.includes(constraint)) return true;
-  // The column-name form: `meta.target` is ['list_id', 'position'], joined above
-  // to 'list_id,position'. Prisma's own index name is
-  // 'cards_list_id_position_key', so ask whether every column named appears in
-  // the constraint being tested for. This is what makes a caller able to write
-  // `isUniqueViolation(err, CARD_POSITION_UNIQUE)` and have it fire for a write
-  // made through the typed client as well as through raw SQL.
-  return name.length > 0 && name.split(',').every((part) => constraint.includes(part));
+function violates(err: unknown, sqlState: string, constraint?: string): boolean {
+  const e = pgError(err);
+  return e.code === sqlState && (constraint === undefined || e.message.includes(`"${constraint}"`));
 }
 
 export function isUniqueViolation(err: unknown, constraint?: string): boolean {
-  const error = asError(err);
-  if (!error) return false;
-  return hasCode(error, PRISMA_UNIQUE_VIOLATION, PG_UNIQUE_VIOLATION) && matches(error, constraint);
+  return violates(err, PG_UNIQUE_VIOLATION, constraint);
 }
 
 export function isForeignKeyViolation(err: unknown, constraint?: string): boolean {
-  const error = asError(err);
-  if (!error) return false;
-  return (
-    hasCode(error, PRISMA_FOREIGN_KEY_VIOLATION, PG_FOREIGN_KEY_VIOLATION) &&
-    matches(error, constraint)
-  );
+  return violates(err, PG_FOREIGN_KEY_VIOLATION, constraint);
 }
 
 export function isCheckViolation(err: unknown, constraint?: string): boolean {
-  const error = asError(err);
-  if (!error) return false;
-  return hasCode(error, PG_CHECK_VIOLATION) && matches(error, constraint);
+  return violates(err, PG_CHECK_VIOLATION, constraint);
 }
 
 /** A write that expected an existing row and did not find one. */
 export function isNotFound(err: unknown): boolean {
-  const error = asError(err);
-  return error !== null && hasCode(error, PRISMA_NOT_FOUND);
+  return pgError(err).code === PRISMA_NOT_FOUND;
 }
 
 /**

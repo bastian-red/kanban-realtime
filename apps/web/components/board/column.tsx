@@ -3,7 +3,7 @@
 import type { Board, Card, Due } from '@kan/shared';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { useState } from 'react';
+import { useState, type JSX } from 'react';
 
 import { BoardCard } from './card';
 import { Composer } from './composer';

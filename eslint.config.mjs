@@ -19,8 +19,8 @@ export default tseslint.config(
       '**/test-results/**',
       // Prisma's client. Machine-written, replaced on every `db:generate`, and
       // not something a lint rule has any business having an opinion about.
-      'packages/db/generated/**',
-      'next-env.d.ts',
+      'packages/db/src/generated/**',
+      '**/next-env.d.ts',
     ],
   },
   js.configs.recommended,

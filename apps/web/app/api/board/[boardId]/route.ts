@@ -24,10 +24,10 @@ import { authedRequest } from '../../../../lib/session';
  */
 export async function GET(
   _request: Request,
-  { params }: { params: { boardId: string } },
+  { params }: { params: Promise<{ boardId: string }> },
 ): Promise<NextResponse> {
   try {
-    const board = await authedRequest(endpoints.board(params.boardId), boardSchema);
+    const board = await authedRequest(endpoints.board((await params).boardId), boardSchema);
     return NextResponse.json(board, { headers: { 'cache-control': 'no-store' } });
   } catch (error) {
     // The API's own status is forwarded, so a board that was deleted mid-session
