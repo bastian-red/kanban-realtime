@@ -16,8 +16,8 @@
  * shape it does.
  *
  * **`SELECT ... FOR UPDATE`.** Prisma has no way to express a row lock through
- * the typed client, so `listCards({ forUpdate: true })` drops to `$queryRaw`. The
- * lock serialises two concurrent moves into the same list, so the second reads
+ * the typed client, so `lockLists` and the `forUpdate` reads drop to `$queryRaw`. The
+ * lock on the lists serialises two concurrent moves that share one, so the second reads
  * the list as the first left it.
  *
  * How much that matters was measured rather than assumed, and the measurement
@@ -163,6 +163,17 @@ function wrap(tx: Tx, appended: ActivityRow[]): BoardTx {
       return tx.list.findUnique({ where: { id: listId } });
     },
 
+    async lockLists(boardId, listIds) {
+      // ORDER BY id, like `listLists` below. A position can change while a transaction
+      // waits, so it does not give two transactions the same order.
+      await tx.$queryRaw`
+        SELECT id FROM lists
+        WHERE board_id = ${boardId} AND id = ANY(${[...listIds]})
+        ORDER BY id
+        FOR UPDATE
+      `;
+    },
+
     async listCards(listId, options) {
       if (!options?.forUpdate) {
         return tx.card.findMany({ where: { listId }, orderBy: { position: 'asc' } });
@@ -196,7 +207,7 @@ function wrap(tx: Tx, appended: ActivityRow[]): BoardTx {
         SELECT id, board_id, name, position, wip_limit, archived_at
         FROM lists
         WHERE board_id = ${boardId}
-        ORDER BY position ASC
+        ORDER BY id
         FOR UPDATE
       `;
       return rows.map(toListRow);

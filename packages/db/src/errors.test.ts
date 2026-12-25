@@ -9,6 +9,7 @@ import {
   isForeignKeyViolation,
   isNotFound,
   isPositionCollision,
+  isTransactionConflict,
   isUniqueViolation,
   LIST_POSITION_UNIQUE,
   prismaOptions,
@@ -78,6 +79,22 @@ describe.each(['P2039', 'P2010'])('a check violation reported as %s', (code) => 
   });
 });
 
+/** `P2034` is the typed client, `P2010` is `$queryRaw`. */
+describe.each(['P2034', 'P2010'])('a cancelled transaction reported as %s', (code) => {
+  it.each([
+    ['40P01', 'deadlock detected'],
+    ['40001', 'could not serialize access due to concurrent update'],
+  ])('is a conflict to retry, for %s', (sqlState, message) => {
+    const error = known(code, sqlState, message);
+    expect(isTransactionConflict(error)).toBe(true);
+    expect(isPositionCollision(error)).toBe(false);
+  });
+
+  it('is not what a duplicate position is', () => {
+    expect(isTransactionConflict(unique(code, CARD_POSITION_UNIQUE))).toBe(false);
+  });
+});
+
 describe('the other classifications', () => {
   it('recognises a foreign key violation', () => {
     // Concretely: deleting a user who authored activity, which is onDelete: Restrict.
@@ -104,6 +121,7 @@ describe('nothing here throws on a value that is not an error', () => {
     // which on the gateway takes the socket down with it.
     expect(isUniqueViolation(value)).toBe(false);
     expect(isPositionCollision(value)).toBe(false);
+    expect(isTransactionConflict(value)).toBe(false);
     expect(isCheckViolation(value)).toBe(false);
     expect(isNotFound(value)).toBe(false);
     expect(isConflict(value)).toBe(false);

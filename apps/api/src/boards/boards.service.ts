@@ -20,10 +20,12 @@ import {
   archiveList as archiveListOp,
   createCard as createCardOp,
   createList as createListOp,
+  DEFAULT_MAX_ATTEMPTS,
   moveCard as moveCardOp,
   moveList as moveListOp,
   updateCard as updateCardOp,
   updateList as updateListOp,
+  withRetry,
 } from '@kan/board-ops';
 import type { ActivityRow, ListRow } from '@kan/board-ops';
 import {
@@ -364,7 +366,11 @@ export class BoardsService {
    */
   async deleteBoard(boardId: string, userId: string): Promise<{ id: string }> {
     await this.require(boardId, userId, 'board.delete');
-    await this.prisma.board.delete({ where: { id: boardId } });
+    // The cascade takes the board first and its cards last, the reverse of a move, so
+    // the two can deadlock.
+    await withRetry(DEFAULT_MAX_ATTEMPTS, () =>
+      this.prisma.board.delete({ where: { id: boardId } }),
+    );
     return { id: boardId };
   }
 

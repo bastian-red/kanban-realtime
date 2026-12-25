@@ -13,14 +13,12 @@
  * than a convention.
  */
 import { keyBetween, sortByPosition } from '@kan/ordering';
-import { isPositionCollision } from '@kan/db';
 import { can } from '@kan/shared';
 
-import { conflict, forbidden, invalid, notFound, stale } from './errors';
+import { forbidden, invalid, notFound, stale } from './errors';
 import type { BoardOperation } from './operations';
 import type { BoardRepository, BoardTx, CardRow, ListRow } from './ports';
-
-const DEFAULT_MAX_ATTEMPTS = 5;
+import { DEFAULT_MAX_ATTEMPTS, withRetry } from './retry';
 
 async function requirePermission(
   repository: BoardRepository,
@@ -38,31 +36,13 @@ async function requirePermission(
   }
 }
 
-/**
- * Run a unit of work that allocates a position, retrying on a collision.
- *
- * The same policy as `moveCard`'s loop, extracted because creating a card at the
- * top of a busy column races exactly as hard as moving one there. Only a position
- * collision is retried; everything else propagates immediately.
- */
-async function withPositionRetry<T>(
+/** One transaction, tried again when it lost to another one. */
+function inTransaction<T>(
   repository: BoardRepository,
-  maxAttempts: number,
+  maxAttempts: number | undefined,
   work: (tx: BoardTx) => Promise<T>,
 ): Promise<T> {
-  let last: unknown = null;
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await repository.withTransaction(work);
-    } catch (error) {
-      if (!isPositionCollision(error)) throw error;
-      last = error;
-    }
-  }
-  throw conflict(
-    `Could not allocate a position after ${maxAttempts} attempts. ` +
-      `Last error: ${last instanceof Error ? last.message : String(last)}`,
-  );
+  return withRetry(maxAttempts ?? DEFAULT_MAX_ATTEMPTS, () => repository.withTransaction(work));
 }
 
 export interface CreateCardInput {
@@ -84,7 +64,8 @@ export async function createCard(
 ): Promise<CardRow> {
   await requirePermission(repository, input.boardId, input.actorId, 'card.create');
 
-  return withPositionRetry(repository, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, async (tx) => {
+  return inTransaction(repository, options.maxAttempts, async (tx) => {
+    await tx.lockLists(input.boardId, [input.listId]);
     const list = await tx.findList(input.listId);
     if (!list || list.archivedAt !== null) throw notFound('That list no longer exists.');
     if (list.boardId !== input.boardId) throw invalid('That list belongs to a different board.');
@@ -195,7 +176,7 @@ export async function updateCard(
 ): Promise<CardRow> {
   await requirePermission(repository, input.boardId, input.actorId, 'card.update');
 
-  return repository.withTransaction(async (tx) => {
+  return inTransaction(repository, undefined, async (tx) => {
     const existing = await tx.findCard(input.cardId);
     if (!existing || existing.archivedAt !== null) throw notFound('That card no longer exists.');
 
@@ -292,7 +273,7 @@ export async function archiveCard(
 ): Promise<CardRow> {
   await requirePermission(repository, input.boardId, input.actorId, 'card.archive');
 
-  return repository.withTransaction(async (tx) => {
+  return inTransaction(repository, undefined, async (tx) => {
     const existing = await tx.findCard(input.cardId);
     if (!existing || existing.archivedAt !== null) throw notFound('That card no longer exists.');
 
@@ -343,7 +324,7 @@ export async function createList(
     throw invalid('A WIP limit must be at least 1. Leave it unset for no limit.');
   }
 
-  return withPositionRetry(repository, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, async (tx) => {
+  return inTransaction(repository, options.maxAttempts, async (tx) => {
     const existing = sortByPosition(
       (await tx.listLists(input.boardId, { forUpdate: true })).filter(
         (list) => list.archivedAt === null,
@@ -396,7 +377,7 @@ export async function updateList(
     throw invalid('A WIP limit must be at least 1. Leave it unset for no limit.');
   }
 
-  return repository.withTransaction(async (tx) => {
+  return inTransaction(repository, undefined, async (tx) => {
     const existing = await tx.findList(input.listId);
     if (!existing || existing.archivedAt !== null) throw notFound('That list no longer exists.');
     if (existing.boardId !== input.boardId)
@@ -435,7 +416,7 @@ export async function moveList(
 ): Promise<ListRow> {
   await requirePermission(repository, input.boardId, input.actorId, 'list.move');
 
-  return withPositionRetry(repository, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, async (tx) => {
+  return inTransaction(repository, options.maxAttempts, async (tx) => {
     const existing = await tx.findList(input.listId);
     if (!existing || existing.archivedAt !== null) throw notFound('That list no longer exists.');
     if (existing.boardId !== input.boardId)
@@ -476,7 +457,7 @@ export async function archiveList(
 ): Promise<ListRow> {
   await requirePermission(repository, input.boardId, input.actorId, 'list.archive');
 
-  return repository.withTransaction(async (tx) => {
+  return inTransaction(repository, undefined, async (tx) => {
     const existing = await tx.findList(input.listId);
     if (!existing || existing.archivedAt !== null) throw notFound('That list no longer exists.');
     if (existing.boardId !== input.boardId)

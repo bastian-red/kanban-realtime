@@ -91,15 +91,22 @@ export interface BoardTx {
   findList(listId: string): Promise<ListRow | null>;
 
   /**
+   * Lock these lists of a board until the transaction ends.
+   *
+   * Always in the same order, whatever order the ids come in, so two callers that need
+   * the same two lists queue up instead of deadlocking. Call it before reading the cards
+   * of a list: a read made after the wait sees what the previous holder committed.
+   */
+  lockLists(boardId: string, listIds: readonly string[]): Promise<void>;
+
+  /**
    * The cards of a list, ordered by position, excluding archived ones.
    *
-   * `forUpdate` takes a row lock (`SELECT ... FOR UPDATE`). The move path uses it
-   * on the destination list: without the lock, two concurrent moves read the same
-   * neighbours, compute keys against the same gap and race. With it, the second
-   * waits and then reads the list as the first left it -- so the jitter is a
-   * second line of defence rather than the only one.
+   * `forUpdate` takes a row lock (`SELECT ... FOR UPDATE`) on each card. It does not
+   * cover a card that arrives from another list: `lockLists` first is what does.
    */
   listCards(listId: string, options?: { forUpdate?: boolean }): Promise<CardRow[]>;
+  /** With `forUpdate`, locked in the order `lockLists` uses, and returned in that order. */
   listLists(boardId: string, options?: { forUpdate?: boolean }): Promise<ListRow[]>;
 
   /**

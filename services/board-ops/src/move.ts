@@ -22,20 +22,22 @@
  *    competing for a gap between rows. The per-card `version` is the guard, and a
  *    mismatch is `STALE`.
  *
- * On top of those, the read of the destination list is taken `FOR UPDATE`. That
- * turns most of case 2 into case "the second writer waits and then sees the truth"
- * -- the lock is the primary mechanism and the retry is the backstop, not the
- * other way round. A version with only the retry works and does more writes under
- * load; a version with only the lock deadlocks less obviously but still races
- * across two gateway replicas, because the lock is per-transaction and the two
- * replicas are two transactions. Both are needed.
+ * On top of those, a move locks the rows of both lists, the one it leaves and the one
+ * it enters, always in the same order (`lockLists`). A second move that touches either
+ * list waits, and then reads it as the first left it. The fixed order matters: a move
+ * from A to B and one from B to A that lock in opposite orders wait for each other, and
+ * Postgres cancels one of them with 40P01.
+ *
+ * The lock is the primary mechanism and the retry is the backstop. Other writes, such as
+ * deleting the board, reach the same rows from the other end, so a deadlock is still
+ * possible. It is retried like a collision.
  */
 import { keyBetween, sortByPosition } from '@kan/ordering';
-import { isPositionCollision } from '@kan/db';
 import { can } from '@kan/shared';
 
-import { conflict, forbidden, invalid, notFound, stale } from './errors';
+import { forbidden, invalid, notFound, stale } from './errors';
 import type { BoardRepository, BoardTx, CardRow } from './ports';
+import { DEFAULT_MAX_ATTEMPTS, withRetry } from './retry';
 
 export interface MoveCardInput {
   boardId: string;
@@ -66,7 +68,7 @@ export interface MoveCardResult {
 
 export interface MoveOptions {
   /**
-   * How many times to re-jitter after a unique violation.
+   * How many times to try before giving up. See `withRetry`.
    *
    * From MOVE_RETRY_ATTEMPTS. The ceiling exists so a genuinely stuck move fails
    * with a named error instead of spinning: an unbounded retry loop under
@@ -74,8 +76,6 @@ export interface MoveOptions {
    */
   maxAttempts?: number;
 }
-
-const DEFAULT_MAX_ATTEMPTS = 5;
 
 export async function moveCard(
   repository: BoardRepository,
@@ -100,28 +100,11 @@ export async function moveCard(
     );
   }
 
-  let lastCollision: unknown = null;
-
-  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-    try {
-      return await repository.withTransaction(async (tx) => {
-        const result = await attemptMove(tx, input);
-        return { ...result, attempts: attempt };
-      });
-    } catch (error) {
-      // Only a position collision is retryable. A STALE, a FORBIDDEN or a
-      // malformed key must surface immediately: re-jittering a key cannot fix a
-      // version mismatch, and looping over one would report a CONFLICT that
-      // blames concurrency for a bug in the caller.
-      if (!isPositionCollision(error)) throw error;
-      lastCollision = error;
-    }
-  }
-
-  throw conflict(
-    `Could not place the card after ${maxAttempts} attempts. ` +
-      'Either this gap is under extraordinary contention or something is generating ' +
-      `positions without jitter. Last error: ${describe(lastCollision)}`,
+  return withRetry(maxAttempts, (attempt) =>
+    repository.withTransaction(async (tx) => ({
+      ...(await attemptMove(tx, input)),
+      attempts: attempt,
+    })),
   );
 }
 
@@ -131,6 +114,9 @@ async function attemptMove(
 ): Promise<{ card: CardRow; fromListId: string; reconciled: boolean }> {
   const card = await tx.findCard(input.cardId);
   if (!card || card.archivedAt !== null) throw notFound('That card no longer exists.');
+
+  // Before any other read, so everything below is checked against settled lists.
+  await tx.lockLists(input.boardId, [card.listId, input.toListId]);
 
   const destination = await tx.findList(input.toListId);
   if (!destination || destination.archivedAt !== null) {
@@ -158,7 +144,7 @@ async function attemptMove(
     );
   }
 
-  // FOR UPDATE on the destination: see the header. The card being moved is
+  // FOR UPDATE, so a neighbour cannot be archived meanwhile. The card being moved is
   // excluded from the neighbour set -- a card cannot be its own neighbour, and
   // leaving it in makes a no-op move ask for a key between the card and itself,
   // which `keyBetween` correctly refuses as non-ascending bounds.
@@ -245,9 +231,4 @@ function resolveBounds(
   const reconciled = input.beforeCardId !== actualNextId;
 
   return { lower, upper, reconciled };
-}
-
-function describe(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
 }

@@ -1,15 +1,21 @@
 import { CARD_POSITION_UNIQUE } from '@kan/db';
-import type { Card } from '@kan/shared';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SERVER_EVENTS, type Card, type CardMoved } from '@kan/shared';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  addMember,
   boot,
   cleanUp,
+  connect,
   createBoard,
   createUser,
+  emit,
   readList,
+  REALTIME_1,
+  REALTIME_2,
   type Harness,
   type TestBoard,
+  type TestSocket,
   type TestUser,
 } from './harness';
 
@@ -160,5 +166,151 @@ describe('twenty simultaneous moves into one gap', () => {
         data: { position: first!.position },
       }),
     ).rejects.toThrow();
+  });
+});
+
+/**
+ * A move from A to B needs rows of both lists, and so does one from B to A. Taken in
+ * opposite orders, each waits for the other and Postgres cancels one with 40P01.
+ */
+describe('opposite moves at the same time', () => {
+  let harness: Harness;
+  let owner: TestUser;
+  let editor: TestUser;
+  let board: TestBoard;
+  let first: TestSocket;
+  let second: TestSocket;
+
+  const PAIRS = 10;
+
+  beforeAll(async () => {
+    harness = await boot();
+    owner = await createUser(harness.prisma, 'owner');
+    editor = await createUser(harness.prisma, 'editor');
+  });
+
+  beforeEach(async () => {
+    board = await createBoard(harness, owner, ['A', 'B']);
+    await addMember(harness, board, editor, 'EDITOR');
+    first = await connect(REALTIME_1, owner, board.id);
+    second = await connect(REALTIME_2, editor, board.id);
+  });
+
+  afterEach(() => {
+    first?.close();
+    second?.close();
+  });
+
+  afterAll(async () => {
+    await cleanUp(harness.prisma, [owner, editor]);
+    await harness.close();
+  });
+
+  async function addCards(listId: string, count: number): Promise<Card[]> {
+    for (let index = 0; index < count; index += 1) {
+      await harness.http
+        .post(`/boards/${board.id}/cards`)
+        .set('Authorization', owner.auth)
+        .send({ listId, title: `Card ${index}` })
+        .expect(201);
+    }
+    return (await readList(harness, board, owner, listId)).cards;
+  }
+
+  const moveToTop = (from: TestSocket, card: Card, toListId: string) =>
+    emit(from.socket, 'card.move', {
+      boardId: board.id,
+      cardId: card.id,
+      expectedVersion: card.version,
+      toListId,
+      afterCardId: null,
+      beforeCardId: null,
+    });
+
+  it('all succeed, and both gateways broadcast the order the database ends with', async () => {
+    const [a, b] = board.lists.map((list) => list.id) as [string, string];
+    const fromA = await addCards(a, PAIRS);
+    const fromB = await addCards(b, PAIRS);
+
+    const heard = [first, second].map(({ socket }) => {
+      const events = new Map<string, CardMoved>();
+      socket.on(SERVER_EVENTS.cardMoved, (event: CardMoved) => events.set(event.cardId, event));
+      return events;
+    });
+
+    const acks = await Promise.all(
+      fromA.flatMap((card, index) => [
+        moveToTop(first, card, b),
+        moveToTop(second, fromB[index]!, a),
+      ]),
+    );
+    expect(acks.filter((ack) => !ack.ok)).toEqual([]);
+
+    const ids = (cards: readonly { id: string }[]) => cards.map((card) => card.id);
+    const inA = (await readList(harness, board, owner, a)).cards;
+    const inB = (await readList(harness, board, owner, b)).cards;
+    expect(ids(inA).sort()).toEqual(ids(fromB).sort());
+    expect(ids(inB).sort()).toEqual(ids(fromA).sort());
+    for (const cards of [inA, inB]) {
+      expect(new Set(cards.map((card) => card.position)).size).toBe(PAIRS);
+    }
+
+    for (const events of heard) {
+      await vi.waitFor(() => expect(events.size).toBe(PAIRS * 2), 10_000);
+      const order = (listId: string) =>
+        [...events.values()]
+          .filter((event) => event.toListId === listId)
+          .sort((left, right) => (left.position < right.position ? -1 : 1))
+          .map((event) => event.cardId);
+      expect(order(a)).toEqual(ids(inA));
+      expect(order(b)).toEqual(ids(inB));
+    }
+  });
+
+  it('reads the list as the move before it left it', async () => {
+    const [a, b] = board.lists.map((list) => list.id) as [string, string];
+    const cards = await addCards(a, PAIRS);
+
+    // All of them name an empty list, which is true for exactly one.
+    const acks = await Promise.all(cards.map((card) => moveToTop(first, card, b)));
+    const reconciled = acks.map((ack) => (ack.data as { reconciled: boolean }).reconciled);
+    expect(reconciled.filter((value) => !value)).toHaveLength(1);
+  });
+
+  it('retries a move that Postgres cancels to break a deadlock', async () => {
+    const [a, b] = board.lists.map((list) => list.id) as [string, string];
+    const [card] = await addCards(a, 1);
+
+    // Card first and list second, the reverse of a move. The move waits longer, so
+    // it is the one Postgres cancels.
+    const { move } = await harness.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cards WHERE id = ${card!.id} FOR UPDATE`;
+      const move = moveToTop(first, card!, b);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx.$queryRaw`SELECT id FROM lists WHERE id = ${a} FOR UPDATE`;
+      return { move };
+    });
+
+    expect(await move).toMatchObject({ ok: true });
+    expect((await readList(harness, board, owner, b)).cards).toHaveLength(1);
+  });
+
+  it('retries deleting a board that Postgres cancels to break a deadlock', async () => {
+    const [card] = await addCards(board.lists[0]!.id, 1);
+
+    // Card first and board second, as an edit does. The delete takes them the other way.
+    const { deleted } = await harness.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM cards WHERE id = ${card!.id} FOR UPDATE`;
+      const response = harness.http
+        .delete(`/boards/${board.id}`)
+        .set('Authorization', owner.auth)
+        .then((result) => result.status);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx.$queryRaw`SELECT id FROM boards WHERE id = ${board.id} FOR KEY SHARE`;
+      return { deleted: response };
+    });
+
+    expect(await deleted).toBe(200);
+    expect(await harness.prisma.board.count({ where: { id: board.id } })).toBe(0);
   });
 });

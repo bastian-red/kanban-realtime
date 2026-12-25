@@ -268,6 +268,8 @@ export class MemoryRepository implements BoardRepository {
         const list = this.lists.find((row) => row.id === listId);
         return list ? { ...list } : null;
       },
+      // Nothing to wait for here: there is only one writer.
+      lockLists: async () => {},
       listCards: async (listId) => {
         return this.cards
           .filter((card) => card.listId === listId)

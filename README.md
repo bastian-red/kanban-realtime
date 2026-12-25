@@ -60,6 +60,11 @@ successes and zero retries, because `fractional-indexing-jittered` picks from ~4
 values and the expected number of collisions among 50 writers is about 0.026. The jitter is
 doing the work; the lock is kept for the `reconciled` flag, which needs a stable read.
 
+A move locks both lists, the one the card leaves and the one it enters, always in the same
+order. Without that order, a move from A to B and one from B to A at the same moment wait for
+each other, and Postgres cancels one. Other writes can still cause a deadlock, for example
+deleting the board during a move, so a cancelled write is also retried, up to the same limit.
+
 The optimistic lock is a **different** mechanism for a different failure. Fractional
 indexing has nothing to say about two people editing the same card's title: they are
 competing for one row, not for a gap between rows. That is what `version` is for, and
@@ -279,7 +284,7 @@ fails if those two and the source ever disagree. The ones worth knowing:
 
 | Variable                     | Default | Why it is a knob                                                                                                                                           |
 | ---------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `MOVE_RETRY_ATTEMPTS`        | 5       | how many times a move re-jitters after a position collision                                                                                                |
+| `MOVE_RETRY_ATTEMPTS`        | 5       | how many times a move is tried when it collides with another one                                                                                           |
 | `PRESENCE_HEARTBEAT_SECONDS` | 10      | how often a client refreshes its roster entry                                                                                                              |
 | `PRESENCE_TTL_SECONDS`       | 25      | must be **more than twice** the heartbeat, or one dropped packet evicts somebody who is still looking at the board. The gateway refuses to start otherwise |
 | `SOCKET_EVENT_RATE_LIMIT`    | 240     | events per minute per socket, in process memory rather than Redis: a socket lives on exactly one replica for its whole life                                |

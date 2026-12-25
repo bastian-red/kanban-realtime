@@ -58,6 +58,8 @@ export const PRISMA_NOT_FOUND = 'P2025';
 export const PG_UNIQUE_VIOLATION = '23505';
 export const PG_FOREIGN_KEY_VIOLATION = '23503';
 export const PG_CHECK_VIOLATION = '23514';
+export const PG_SERIALIZATION_FAILURE = '40001';
+export const PG_DEADLOCK = '40P01';
 
 /**
  * Names of the invariants declared in `20260807121000_board_invariants` and by
@@ -141,6 +143,16 @@ export function isPositionCollision(err: unknown): boolean {
   return (
     isUniqueViolation(err, CARD_POSITION_UNIQUE) || isUniqueViolation(err, LIST_POSITION_UNIQUE)
   );
+}
+
+/**
+ * Postgres cancelled the transaction because of another one, and it may be run again.
+ *
+ * A deadlock is always possible. A serialization failure is not under READ COMMITTED,
+ * the default, but the isolation level can be raised on the database.
+ */
+export function isTransactionConflict(err: unknown): boolean {
+  return violates(err, PG_DEADLOCK) || violates(err, PG_SERIALIZATION_FAILURE);
 }
 
 /**
