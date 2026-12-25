@@ -88,7 +88,8 @@ export const instantSchema = z.string().datetime({ offset: true });
 
 export const cardTitleSchema = z.string().min(1).max(200);
 export const listNameSchema = z.string().min(1).max(80);
-export const boardNameSchema = z.string().min(1).max(120);
+/** The database refuses a name of only spaces too (`boards_name_not_blank`). */
+export const boardNameSchema = z.string().regex(/\S/, 'A name cannot be blank').max(120);
 
 /**
  * A work-in-progress limit on a list.

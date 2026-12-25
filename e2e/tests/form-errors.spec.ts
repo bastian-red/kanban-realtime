@@ -41,3 +41,14 @@ test('a refused member keeps the address and the role', async ({ page }) => {
   await expect(page.getByLabel('Add someone by email')).toHaveValue('nobody@kanban.local');
   await expect(page.getByLabel('Role', { exact: true })).toHaveValue('VIEWER');
 });
+
+test('a refused new board keeps the name', async ({ page }) => {
+  await signIn(page, ANA.email);
+  await page.goto('/boards');
+  await page.getByLabel('New board').fill('   ');
+  const submit = page.getByRole('button', { name: 'Create board' });
+  await submit.click();
+  await expect(alertBanner(page)).toContainText(/at least one character/);
+  await expect(submit).toBeEnabled();
+  await expect(page.getByLabel('New board')).toHaveValue('   ');
+});
