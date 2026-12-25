@@ -10,7 +10,7 @@
   // scripts/env-contract.mjs keeps these lists honest against .env.example and
   // against what the source actually reads.
 
-  // Feeds the cache key. Only variables that change what gets BUILT belong here,
+  // Feeds the cache key. Only variables that change a task's RESULT belong here,
   // and never a secret: turbo hashes the value, so a rotated credential would
   // invalidate every cached build and put the secret into the hash input.
   //
@@ -18,7 +18,17 @@
   // inlines them into the browser bundle. Changing where the browser thinks the
   // API and the socket server live genuinely changes the artifact, so a cached
   // build from the old value would be wrong.
-  "globalEnv": ["API_BASE_URL", "NEXT_PUBLIC_API_BASE_URL", "NEXT_PUBLIC_REALTIME_URL", "NODE_ENV"],
+  "globalEnv": [
+    "API_BASE_URL",
+    "NEXT_PUBLIC_API_BASE_URL",
+    "NEXT_PUBLIC_REALTIME_URL",
+    "NODE_ENV",
+    // Not application configuration, and deliberately absent from .env.example. The
+    // unit tests run a second time under another TZ. Undeclared, turbo would strip it.
+    // Passed through without entering the cache key, the second run would be replayed
+    // from the first and prove nothing.
+    "TZ"
+  ],
 
   // Reaches the process without entering the cache key: runtime wiring, ports,
   // credentials, operational tuning. Changing one of these must not force a
@@ -44,13 +54,6 @@
     "REDIS_URL",
     "SOCKET_EVENT_RATE_LIMIT",
     "SOCKET_MAX_PAYLOAD_BYTES",
-    // Not application configuration, and deliberately absent from .env.example.
-    // `packages/shared/src/time` formats every activity timestamp and due date
-    // against an explicit zone, and its tests pin TZ so a machine in Santiago and
-    // a runner in UTC agree on which day a card is due. Without this line turbo
-    // strips TZ and `TZ=Pacific/Kiritimati pnpm test` would quietly run in the
-    // machine's own zone, passing while proving nothing.
-    "TZ",
     "WEB_PORT"
   ],
 
