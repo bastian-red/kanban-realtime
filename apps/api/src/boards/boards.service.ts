@@ -35,6 +35,7 @@ import {
   toActivity,
   toContractType,
 } from '@kan/board-store';
+import { isForeignKeyViolation, isNotFound, type Prisma } from '@kan/db';
 import type {
   Activity,
   ActivityPage,
@@ -221,7 +222,7 @@ export class BoardsService {
     const user = await this.prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (!user) throw new NotFoundException('Nobody with that email has an account.');
 
-    const activity = await this.prisma.$transaction(async (tx) => {
+    const activity = await this.changeMembers(async (tx) => {
       await tx.boardMember.upsert({
         where: { boardId_userId: { boardId, userId: user.id } },
         // An upsert rather than a create: adding somebody who is already a member
@@ -275,7 +276,7 @@ export class BoardsService {
     }
     if (existing.role === role) return this.members(boardId, actorId);
 
-    const activity = await this.prisma.$transaction(async (tx) => {
+    const activity = await this.changeMembers(async (tx) => {
       await tx.boardMember.update({
         where: { boardId_userId: { boardId, userId } },
         data: { role },
@@ -314,7 +315,7 @@ export class BoardsService {
       throw new ForbiddenException('The owner cannot be removed from their own board.');
     }
 
-    const activity = await this.prisma.$transaction(async (tx) => {
+    const activity = await this.changeMembers(async (tx) => {
       await tx.boardMember.delete({ where: { boardId_userId: { boardId, userId } } });
       return tx.activity.create({
         data: {
@@ -328,6 +329,22 @@ export class BoardsService {
     });
 
     return this.announceMembers(boardId, actor, activity);
+  }
+
+  /**
+   * One transaction on the memberships. Deleting the board takes the same rows in the
+   * opposite order, so the two can deadlock. Once the delete is through, there is
+   * nothing left to change.
+   */
+  private async changeMembers<T>(work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    try {
+      return await withRetry(DEFAULT_MAX_ATTEMPTS, () => this.prisma.$transaction(work));
+    } catch (error) {
+      if (isNotFound(error) || isForeignKeyViolation(error)) {
+        throw new NotFoundException('That board or that person is no longer there.');
+      }
+      throw error;
+    }
   }
 
   /**

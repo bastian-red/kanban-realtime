@@ -313,4 +313,48 @@ describe('opposite moves at the same time', () => {
     expect(await deleted).toBe(200);
     expect(await harness.prisma.board.count({ where: { id: board.id } })).toBe(0);
   });
+
+  /** The three ways to change who is on a board, each against the editor. */
+  const memberChanges = [
+    [
+      'adding',
+      (url: string) => harness.http.post(url).send({ email: editor.email, role: 'VIEWER' }),
+    ],
+    [
+      'changing',
+      (url: string) => harness.http.patch(`${url}/${editor.id}`).send({ role: 'VIEWER' }),
+    ],
+    ['removing', (url: string) => harness.http.delete(`${url}/${editor.id}`)],
+  ] as const;
+
+  // The board first and the member second, as deleting the board does. The change takes
+  // them the other way, and waits longer, so it is the one Postgres cancels.
+  it.each(memberChanges)('retries %s a member after a deadlock', async (_name, change) => {
+    const { status } = await harness.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM boards WHERE id = ${board.id} FOR UPDATE`;
+      const response = change(`/boards/${board.id}/members`)
+        .set('Authorization', owner.auth)
+        .then((result) => result.status);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      await tx.$queryRaw`SELECT id FROM board_members WHERE board_id = ${board.id} FOR UPDATE`;
+      return { status: response };
+    });
+    expect([200, 201]).toContain(await status);
+  });
+
+  it.each(memberChanges)(
+    'answers 404 to %s a member of a board being deleted',
+    async (_name, change) => {
+      const { status } = await harness.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT id FROM boards WHERE id = ${board.id} FOR UPDATE`;
+        const response = change(`/boards/${board.id}/members`)
+          .set('Authorization', owner.auth)
+          .then((result) => result.status);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        await tx.board.delete({ where: { id: board.id } });
+        return { status: response };
+      });
+      expect(await status).toBe(404);
+    },
+  );
 });
