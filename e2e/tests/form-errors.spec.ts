@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { alertBanner, createBoard, signIn } from '../fixtures/app';
+import { addCard, alertBanner, cardIn, column, createBoard, signIn } from '../fixtures/app';
 import { ANA } from '../fixtures/seed-facts';
 
 /**
@@ -51,4 +51,29 @@ test('a refused new board keeps the name', async ({ page }) => {
   await expect(alertBanner(page)).toContainText(/at least one character/);
   await expect(submit).toBeEnabled();
   await expect(page.getByLabel('New board')).toHaveValue('   ');
+});
+
+test('a list or a card of only spaces is refused, and the field stays open', async ({ page }) => {
+  await signIn(page, ANA.email);
+  await createBoard(page, `Blank ${Date.now()}`, ['Only']);
+  await addCard(page, 'Only', 'Real');
+
+  // By its text: after a navigation, Next keeps an alert of its own on the page.
+  const refusal = page.getByRole('alert').filter({ hasText: /at least one character/ });
+  const refuse = async (field: string, submit: string) => {
+    await page.getByLabel(field).fill('   ');
+    await page.getByRole('button', { name: submit, exact: true }).click();
+    await expect(refusal).toBeVisible();
+    await expect(page.getByLabel(field)).toHaveValue('   ');
+    await page.getByLabel(field).press('Escape');
+    await expect(refusal).toBeHidden();
+  };
+
+  await page.getByRole('button', { name: /Add a list/ }).click();
+  await refuse('Name of the new list', 'Add list');
+  await column(page, 'Only')
+    .getByRole('button', { name: /Add a card to Only/ })
+    .click();
+  await refuse('Title of the new card in Only', 'Add card');
+  await expect(cardIn(page, 'Only', 'Real')).toBeVisible();
 });

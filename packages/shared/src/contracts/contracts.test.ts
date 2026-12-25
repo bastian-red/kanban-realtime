@@ -23,7 +23,14 @@ import {
   SERVER_EVENTS,
 } from './events';
 import { healthSchema, realtimeHealthSchema } from './health';
-import { positionSchema, versionSchema, wipLimitSchema } from './primitives';
+import {
+  boardNameSchema,
+  cardTitleSchema,
+  listNameSchema,
+  positionSchema,
+  versionSchema,
+  wipLimitSchema,
+} from './primitives';
 
 const CARD = {
   id: 'clx_card_1',
@@ -469,5 +476,18 @@ describe('signup', () => {
       'String must contain at least 1 character(s)',
       'String must contain at least 10 character(s)',
     ]);
+  });
+});
+
+describe.each([
+  ['a card title', cardTitleSchema],
+  ['a list name', listNameSchema],
+  ['a board name', boardNameSchema],
+])('%s', (_name, schema) => {
+  it('refuses what the database refuses, and nothing more', () => {
+    expect(schema.safeParse('').success).toBe(false);
+    expect(schema.safeParse('   ').success).toBe(false);
+    expect(schema.parse(' padded ')).toBe(' padded ');
+    expect(schema.safeParse('\t').success).toBe(true);
   });
 });

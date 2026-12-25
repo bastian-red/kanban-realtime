@@ -36,7 +36,13 @@ import {
   moveListSchema,
   updateCardSchema,
 } from './board';
-import { boardNameSchema, idSchema, instantSchema, listNameSchema } from './primitives';
+import {
+  boardNameSchema,
+  cardTitleSchema,
+  idSchema,
+  instantSchema,
+  listNameSchema,
+} from './primitives';
 
 /**
  * Event names, as constants.
@@ -195,7 +201,7 @@ export const listArchivePayloadSchema = z.object({
 export const cardCreatePayloadSchema = z.object({
   boardId: idSchema,
   listId: idSchema,
-  title: z.string().min(1).max(200),
+  title: cardTitleSchema,
   afterCardId: idSchema.nullable().optional(),
 });
 

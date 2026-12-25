@@ -86,10 +86,16 @@ export const boardRoleSchema = z.enum(['OWNER', 'EDITOR', 'VIEWER']);
 /** An ISO 8601 instant, as JSON carries it. Activity happens at a moment. */
 export const instantSchema = z.string().datetime({ offset: true });
 
-export const cardTitleSchema = z.string().min(1).max(200);
-export const listNameSchema = z.string().min(1).max(80);
-/** The database refuses a name of only spaces too (`boards_name_not_blank`). */
-export const boardNameSchema = z.string().regex(/\S/, 'A name cannot be blank').max(120);
+/**
+ * Exactly what the `..._not_blank` CHECKs in the database refuse: no text, or only
+ * spaces. Not `\S`, because these schemas also parse what the API answers, and one
+ * stricter than the database would make a board with such a row unreadable.
+ */
+const notBlank = /[^ ]/;
+
+export const cardTitleSchema = z.string().regex(notBlank, 'A title cannot be blank').max(200);
+export const listNameSchema = z.string().regex(notBlank, 'A name cannot be blank').max(80);
+export const boardNameSchema = z.string().regex(notBlank, 'A name cannot be blank').max(120);
 
 /**
  * A work-in-progress limit on a list.

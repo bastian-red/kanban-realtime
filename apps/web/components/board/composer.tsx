@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react';
 
+import { Notice } from '../notice';
+
 /**
  * A one-field inline form that a button turns into.
  *
@@ -51,6 +53,7 @@ export function Composer({
   const [open, setOpen] = useState(defaultOpen);
   const [value, setValue] = useState(initialValue);
   const [pending, setPending] = useState(false);
+  const [blank, setBlank] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   /**
@@ -87,6 +90,7 @@ export function Composer({
     restoreFocus.current = !defaultOpen;
     setOpen(false);
     setValue(initialValue);
+    setBlank(false);
   };
 
   if (!open) {
@@ -108,7 +112,9 @@ export function Composer({
       onSubmit={(event) => {
         event.preventDefault();
         const trimmed = value.trim();
-        if (trimmed === '' || pending) return;
+        if (pending) return;
+        setBlank(trimmed === '');
+        if (trimmed === '') return;
         setPending(true);
         void onSubmit(trimmed).then((ok) => {
           setPending(false);
@@ -126,6 +132,7 @@ export function Composer({
         }
       }}
     >
+      {blank && <Notice result={{ ok: false, error: 'This needs at least one character.' }} />}
       <label className="visually-hidden" htmlFor={`composer-${label}`}>
         {label}
       </label>
