@@ -16,7 +16,7 @@
  */
 import { createServer } from 'node:http';
 
-import { PrismaClient, prismaOptions } from '@kan/db';
+import { PrismaClient, pingDatabase, prismaOptions } from '@kan/db';
 import Redis from 'ioredis';
 import { Server } from 'socket.io';
 
@@ -84,7 +84,7 @@ async function bootstrap(): Promise<void> {
   // Eagerly. Prisma connects lazily on the first query otherwise, which means an
   // unreachable database shows up as one failed drag rather than as a process
   // that refused to start.
-  await prisma.$connect();
+  await pingDatabase(prisma);
   log('connected to Postgres');
 
   // Two connections, and they must be two: a Redis client in subscriber mode

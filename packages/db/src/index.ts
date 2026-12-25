@@ -1,5 +1,7 @@
 import { PrismaPg } from '@prisma/adapter-pg';
 
+import type { PrismaClient } from './generated/client';
+
 export * from './generated/client';
 
 /** How long a query waits for a free connection, or for Postgres to answer at all. */
@@ -20,11 +22,33 @@ export function prismaOptions(url = process.env.DATABASE_URL): { adapter: Prisma
       {
         connectionString: url,
         connectionTimeoutMillis: CONNECTION_TIMEOUT_MS,
+        // The adapter drops time zone offsets, so the session has to be in UTC.
+        options: '-c TimeZone=UTC',
         ...(limit > 0 && { max: limit }),
       },
       { schema: params.get('schema') ?? undefined },
     ),
   };
+}
+
+/**
+ * Prove Postgres answers, or throw a sentence that says why. `$connect()` is not
+ * enough: with the `pg` driver it opens nothing and succeeds without a database.
+ */
+export async function pingDatabase(prisma: Pick<PrismaClient, '$queryRaw'>): Promise<void> {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+  } catch (err) {
+    const { code, meta } = err as {
+      code?: string;
+      meta?: { driverAdapterError?: { cause?: { originalMessage?: string; kind?: string } } };
+    };
+    const cause = meta?.driverAdapterError?.cause;
+    throw new Error(
+      `Cannot reach Postgres: ${cause?.originalMessage ?? cause?.kind ?? code ?? String(err)}`,
+      { cause: err },
+    );
+  }
 }
 
 /** Prisma's own code for "no row to update". It has no Postgres error behind it. */

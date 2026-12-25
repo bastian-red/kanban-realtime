@@ -1,4 +1,4 @@
-import { PrismaClient, prismaOptions } from '@kan/db';
+import { PrismaClient, pingDatabase, prismaOptions } from '@kan/db';
 import {
   Inject,
   Injectable,
@@ -33,7 +33,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit {
     // Connect eagerly. Prisma connects lazily on the first query otherwise, which
     // means a bad URL or an unreachable database shows up as one failed request
     // rather than as a process that refused to start.
-    await this.$connect();
+    await pingDatabase(this);
     this.logger.log('Connected to Postgres');
   }
 
