@@ -50,6 +50,10 @@ export class RedisService implements OnModuleDestroy {
       enableOfflineQueue: false,
       maxRetriesPerRequest: 1,
       connectTimeout: 2_000,
+      // For a Redis that holds the connection open and says nothing.
+      commandTimeout: 1_000,
+      // Not sent again later either: by then the caller has been told that it failed.
+      autoResendUnfulfilledCommands: false,
       // Keep reconnecting, with a ceiling. A cache that gives up permanently
       // after a restart of the Redis container is a cache that needs the API
       // restarted too, which is a worse operational story than a few seconds of

@@ -29,7 +29,7 @@ describe('loadConfig', () => {
     expect(config.version).toBe(PACKAGE_VERSION);
     expect(config.moveRetryAttempts).toBe(5);
     expect(config.activityPageSize).toBe(25);
-    expect(config.rateLimits).toEqual({ global: 240, auth: 5 });
+    expect(config.rateLimits).toEqual({ global: 240, auth: 10, account: 20 });
   });
 
   it('applies a default through the preprocess, which is the trap', () => {

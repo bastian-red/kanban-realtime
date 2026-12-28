@@ -128,11 +128,12 @@ export NEXT_PUBLIC_API_BASE_URL="${NEXT_PUBLIC_API_BASE_URL:-$API_BASE_URL}"
 export NEXT_PUBLIC_REALTIME_URL="${NEXT_PUBLIC_REALTIME_URL:-$REALTIME_BASE_URL}"
 
 # A suite driving several browser contexts from one address looks exactly like
-# abuse to a production-shaped per-IP budget, and the sign-in limit of 5/min would
+# abuse to a production-shaped per-IP budget, and the sign-in limit would
 # fail the second spec every time. The socket budget matters as much here: every
 # context heartbeats. Raised here rather than lowered in .env.example.
 export RATE_LIMIT_GLOBAL=100000
 export RATE_LIMIT_AUTH=100000
+export RATE_LIMIT_ACCOUNT=100000
 export SOCKET_EVENT_RATE_LIMIT=100000
 
 # Same /dev/tcp probe as scripts/dev.sh.

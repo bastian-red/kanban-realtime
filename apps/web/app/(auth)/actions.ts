@@ -1,13 +1,22 @@
 'use server';
 
 import { credentialsSchema, sessionUserSchema, signupSchema } from '@kan/shared';
-import { AuthError } from 'next-auth';
+import { visitorHeaders } from '@kan/shared/server';
+import { AuthError, CredentialsSignin } from 'next-auth';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { signIn } from '../../auth';
 import { apiRequest } from '../../lib/api';
 import { describeFailure, failed, refused, type ActionResult } from '../../lib/action-result';
+import { authSecret } from '../../lib/config';
 import { endpoints } from '../../lib/endpoints';
+
+/** The password was never compared, so "do not match" would send people to reset it. */
+const NOT_CHECKED: Record<string, string> = {
+  too_many: 'Too many attempts. Wait a few minutes and try again.',
+  unavailable: 'The server is not answering. Try again in a moment.',
+};
 
 /**
  * Sign in, then go to the boards list.
@@ -39,6 +48,9 @@ export async function signInAction(
   try {
     await signIn('credentials', { ...parsed.data, redirect: false });
   } catch (error) {
+    if (error instanceof CredentialsSignin && error.code in NOT_CHECKED) {
+      return failed(NOT_CHECKED[error.code]!);
+    }
     // Auth.js turns every `authorize` failure into `CredentialsSignin`, which is
     // correct: "no such account" and "wrong password" are the same answer to
     // anyone who is not the account holder.
@@ -69,7 +81,11 @@ export async function signUpAction(
   if (!parsed.success) return refused(parsed.error);
 
   try {
-    await apiRequest(endpoints.signup, sessionUserSchema, { method: 'POST', json: parsed.data });
+    await apiRequest(endpoints.signup, sessionUserSchema, {
+      method: 'POST',
+      json: parsed.data,
+      headers: visitorHeaders(await headers(), authSecret()),
+    });
     await signIn('credentials', {
       email: parsed.data.email,
       password: parsed.data.password,

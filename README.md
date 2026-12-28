@@ -288,4 +288,6 @@ fails if those two and the source ever disagree. The ones worth knowing:
 | `PRESENCE_HEARTBEAT_SECONDS` | 10      | how often a client refreshes its roster entry                                                                                                              |
 | `PRESENCE_TTL_SECONDS`       | 25      | must be **more than twice** the heartbeat, or one dropped packet evicts somebody who is still looking at the board. The gateway refuses to start otherwise |
 | `SOCKET_EVENT_RATE_LIMIT`    | 240     | events per minute per socket, in process memory rather than Redis: a socket lives on exactly one replica for its whole life                                |
+| `RATE_LIMIT_AUTH`            | 10      | sign-ins and sign-ups per minute from one visitor, by the address the web server signs. Counted in the API's memory while Redis is away                    |
+| `RATE_LIMIT_ACCOUNT`         | 20      | sign-ins to one account per fifteen minutes, from any address. Past that it waits, and is never locked                                                     |
 | `REALTIME_BASE_URL_2`        | —       | a second gateway replica, for `/status` to probe and for the integration lane to broadcast across                                                          |

@@ -1,43 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { boot, cleanUp, createUser, type Harness, type TestUser } from './harness';
+import { proxyTo } from './proxy';
 
 const PORT = 4997;
-
-/** The real server, behind a port a test can close. */
-async function proxyTo(url: string) {
-  const target = new URL(url);
-  const open = new Set<Socket>();
-  const server = createServer((client) => {
-    const upstream = connect(Number(target.port), target.hostname);
-    for (const socket of [client, upstream]) {
-      open.add(socket);
-      socket.on('error', () => socket.destroy());
-      socket.on('close', () => open.delete(socket));
-    }
-    client.on('close', () => upstream.destroy());
-    upstream.on('close', () => client.destroy());
-    client.pipe(upstream).pipe(client);
-  });
-  const listen = (port: number) => new Promise<void>((done) => server.listen(port, done));
-  await listen(0);
-  const { port } = server.address() as AddressInfo;
-  const through = new URL(url);
-  through.host = `localhost:${port}`;
-  return {
-    url: through.href,
-    cut: () =>
-      new Promise<void>((done) => {
-        server.close(() => done());
-        for (const socket of open) socket.destroy();
-      }),
-    restore: () => listen(port),
-  };
-}
 
 /** The compiled API, as a deploy runs it, while Redis or Postgres is away. */
 describe('the API during an outage', () => {
@@ -70,6 +39,8 @@ describe('the API during an outage', () => {
       env: {
         ...process.env,
         PORT: String(PORT),
+        // The lane lifts these. Here the documented one is what is being tested.
+        RATE_LIMIT_AUTH: '10',
         DATABASE_URL: postgres.url,
         REDIS_URL: redis.url,
       },
@@ -81,21 +52,48 @@ describe('the API during an outage', () => {
 
   afterAll(async () => {
     api.kill('SIGKILL');
-    await Promise.all([postgres.cut(), redis.cut()]);
+    postgres.cut();
+    redis.cut();
     await cleanUp(harness.prisma, [user]);
     await harness.close();
   });
 
   it('answers without Redis, and goes back to it alone', async () => {
-    await redis.cut();
+    redis.cut();
     await waitForHealth(503);
     expect((await call('/boards')).status).toBe(200);
     await redis.restore();
     await waitForHealth(200);
   });
 
+  it('answers while Redis holds the connection and says nothing', async () => {
+    redis.freeze();
+    const started = Date.now();
+    expect((await call('/boards')).status).toBe(200);
+    expect(Date.now() - started).toBeLessThan(5_000);
+    redis.thaw();
+    await waitForHealth(200);
+  });
+
+  it('still limits the sign-in without Redis', async () => {
+    redis.cut();
+    await waitForHealth(503);
+    const statuses: number[] = [];
+    for (let n = 0; n < 11; n++) {
+      const response = await fetch(`http://localhost:${PORT}/auth/login`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: `nobody${n}@test.local`, password: 'not the password' }),
+      });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([...Array<number>(10).fill(401), 429]);
+    await redis.restore();
+    await waitForHealth(200);
+  });
+
   it('answers 503 and a reason without Postgres, and recovers alone', async () => {
-    await postgres.cut();
+    postgres.cut();
     expect(await call('/boards')).toMatchObject({
       status: 503,
       body: { message: expect.stringContaining('cannot reach its database') as string },
@@ -106,7 +104,8 @@ describe('the API during an outage', () => {
   });
 
   it('exits with 0 when it is told to stop while both are away', async () => {
-    await Promise.all([postgres.cut(), redis.cut()]);
+    postgres.cut();
+    redis.cut();
     await waitForHealth(503);
     const started = Date.now();
     api.kill('SIGTERM');

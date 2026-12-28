@@ -33,9 +33,11 @@ export const PACKAGE_VERSION = '0.1.0';
 export type NodeEnvironment = 'development' | 'test' | 'production';
 
 export interface RateLimitConfig {
-  /** Requests per minute, per client address. */
+  /** Requests per minute, per caller. */
   global: number;
   auth: number;
+  /** Sign-ins to one account, from anywhere, per fifteen minutes. */
+  account: number;
 }
 
 export interface ApiConfig {
@@ -101,7 +103,8 @@ const schema = z.object({
   activityPageSize: count(25, 100),
   rateLimits: z.object({
     global: count(240, 1_000_000),
-    auth: count(5, 1_000_000),
+    auth: count(10, 1_000_000),
+    account: count(20, 1_000_000),
   }),
 });
 
@@ -121,6 +124,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ApiConfig {
     rateLimits: {
       global: blankToUndefined(env.RATE_LIMIT_GLOBAL),
       auth: blankToUndefined(env.RATE_LIMIT_AUTH),
+      account: blankToUndefined(env.RATE_LIMIT_ACCOUNT),
     },
   });
 
@@ -153,4 +157,5 @@ const ENV_NAME_FOR: Record<string, string> = {
   activityPageSize: 'ACTIVITY_PAGE_SIZE',
   'rateLimits.global': 'RATE_LIMIT_GLOBAL',
   'rateLimits.auth': 'RATE_LIMIT_AUTH',
+  'rateLimits.account': 'RATE_LIMIT_ACCOUNT',
 };

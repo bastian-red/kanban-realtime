@@ -26,7 +26,7 @@ export class AuthController {
    * whole controller sits in the `auth` rate bucket rather than the global one:
    * they are the two that run scrypt, which is memory-hard by design and
    * therefore the cheapest lever an attacker has on this process. `RATE_LIMIT_AUTH`
-   * defaults to 5/minute against the global 240.
+   * defaults to 10/minute against the global 240.
    */
   @Post('signup')
   @Public()

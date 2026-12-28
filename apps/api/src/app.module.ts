@@ -1,5 +1,4 @@
 import { PrismaBoardRepository } from '@kan/board-store';
-import { ThrottlerStorageRedisService } from '@nest-lab/throttler-storage-redis';
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerModule } from '@nestjs/throttler';
@@ -8,8 +7,9 @@ import { AuthModule } from './auth/auth.module';
 import { BoardsController } from './boards/boards.controller';
 import { BoardsService } from './boards/boards.service';
 import { BoardErrorFilter } from './common/board-error.filter';
-import { RATE_BUCKET_AUTH, RATE_BUCKET_GLOBAL, ResilientThrottlerGuard } from './common/rate-limit';
+import { CallerThrottlerGuard } from './common/rate-limit';
 import { ServiceTokenGuard } from './common/service-token.guard';
+import { throttlerOptions } from './common/throttle';
 import type { ApiConfig } from './config/config';
 import { API_CONFIG, ConfigModule } from './config/config.module';
 import { HealthController } from './health/health.controller';
@@ -39,13 +39,8 @@ import { RedisService } from './redis/redis.service';
     ThrottlerModule.forRootAsync({
       imports: [RedisModule],
       inject: [API_CONFIG, RedisService],
-      useFactory: (config: ApiConfig, redis: RedisService) => ({
-        throttlers: [
-          { name: RATE_BUCKET_GLOBAL, ttl: 60_000, limit: config.rateLimits.global },
-          { name: RATE_BUCKET_AUTH, ttl: 60_000, limit: config.rateLimits.auth },
-        ],
-        storage: new ThrottlerStorageRedisService(redis.client),
-      }),
+      useFactory: (config: ApiConfig, redis: RedisService) =>
+        throttlerOptions(config.rateLimits, redis.client),
     }),
   ],
   controllers: [HealthController, BoardsController],
@@ -70,7 +65,7 @@ import { RedisService } from './redis/redis.service';
     // Order matters: the throttler runs before the token guard, so an unauthenticated
     // flood is refused without doing the JWT verification work it is trying to make
     // us do.
-    { provide: APP_GUARD, useClass: ResilientThrottlerGuard },
+    { provide: APP_GUARD, useClass: CallerThrottlerGuard },
     { provide: APP_GUARD, useClass: ServiceTokenGuard },
     { provide: APP_FILTER, useClass: BoardErrorFilter },
   ],

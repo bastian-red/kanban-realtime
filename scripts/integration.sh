@@ -94,6 +94,7 @@ export PRESENCE_TTL_SECONDS="${INTEGRATION_PRESENCE_TTL_SECONDS:-3}"
 # so a test can pass.
 export RATE_LIMIT_GLOBAL=100000
 export RATE_LIMIT_AUTH=100000
+export RATE_LIMIT_ACCOUNT=100000
 export SOCKET_EVENT_RATE_LIMIT=100000
 
 # The two gateway instances. 4101 is not decoration: see note 3 in the header.

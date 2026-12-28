@@ -1,9 +1,20 @@
 import { credentialsSchema, sessionUserSchema, type SessionUser } from '@kan/shared';
-import NextAuth from 'next-auth';
+import { visitorHeaders } from '@kan/shared/server';
+import NextAuth, { CredentialsSignin } from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
+import { headers } from 'next/headers';
 
 import { ApiError, apiRequest } from './lib/api';
+import { authSecret } from './lib/config';
 import { endpoints } from './lib/endpoints';
+
+/** Not a wrong password. The form reads `code`, and tells the person to wait instead. */
+class SignInUnavailable extends CredentialsSignin {
+  constructor(tooMany: boolean) {
+    super();
+    this.code = tooMany ? 'too_many' : 'unavailable';
+  }
+}
 
 /**
  * The session, and the one place a password is ever handled.
@@ -41,14 +52,16 @@ async function verifyCredentials(raw: unknown): Promise<SessionUser | null> {
     return await apiRequest(endpoints.login, sessionUserSchema, {
       method: 'POST',
       json: parsed.data,
+      headers: visitorHeaders(await headers(), authSecret()),
     });
   } catch (error) {
     // A 401 is a wrong password and is not worth a log line. Anything else is the
     // API being unreachable or answering something the contract rejects, which is
-    // an operational fault the reader of the logs needs to see -- the symptom in
-    // the browser is identical either way.
+    // an operational fault the reader of the logs needs to see, and nothing the
+    // person at the form can fix by typing the password again.
     if (!(error instanceof ApiError) || error.status !== 401) {
       console.error('[auth] sign-in could not be completed:', error);
+      throw new SignInUnavailable(error instanceof ApiError && error.status === 429);
     }
     return null;
   }
