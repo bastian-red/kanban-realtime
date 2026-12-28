@@ -39,7 +39,7 @@ test.describe('state is legible without colour', () => {
       expect(
         text,
         'a WIP chip must say its state in words; colour separates by 1.02:1 in greyscale',
-      ).toMatch(/^(\d+ cards|\d+\/\d+|At limit \d+\/\d+|Over limit \d+\/\d+)$/);
+      ).toMatch(/^(\d+ cards?|\d+\/\d+|At limit \d+\/\d+|Over limit \d+\/\d+)$/);
     }
   });
 

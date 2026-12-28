@@ -28,7 +28,7 @@
  *   rather than watching nothing happen.
  */
 import { BoardOpError } from '@kan/board-ops';
-import { SERVER_EVENTS, type Ack, type ErrorCode, type SocketError } from '@kan/shared';
+import { hasNul, SERVER_EVENTS, type Ack, type ErrorCode, type SocketError } from '@kan/shared';
 import type { z } from 'zod';
 
 import type { SocketRateLimiter } from './rate-limit';
@@ -75,7 +75,7 @@ export function handler<Schema extends z.ZodTypeAny, Result>(
     }
 
     const parsed = schema.safeParse(raw);
-    if (!parsed.success) {
+    if (!parsed.success || hasNul(parsed.data)) {
       respond(deps, event, ack, {
         ok: false,
         // The zod issues are deliberately not forwarded. `INVALID` means a bug in

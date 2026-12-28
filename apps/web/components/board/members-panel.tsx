@@ -1,7 +1,7 @@
 'use client';
 
 import type { BoardRole, Member } from '@kan/shared';
-import { BOARD_ROLES, operationsFor } from '@kan/shared';
+import { BOARD_ROLES, can, ROLE_NAMES } from '@kan/shared';
 import { useState, useTransition, type JSX } from 'react';
 
 import {
@@ -11,17 +11,14 @@ import {
 } from '../../app/(app)/boards/[boardId]/member-actions';
 import type { ActionResult } from '../../lib/action-result';
 import { keepFields } from '../../lib/submit-form';
+import { ConfirmButton } from '../confirm-button';
 import { Notice } from '../notice';
 
 /**
  * Who is on the board, and what each of them may do.
  *
- * The roles are rendered with the operations they grant, read from
- * `operationsFor` in `@kan/shared` -- the same matrix the API enforces and the
- * board component checks before showing a drag handle. A hand-written "editors
- * can move cards" caption here would be a third description of the permission
- * model, and the first one to drift is the one that tells somebody they can do
- * something the server then refuses.
+ * What a role may do is built from `can()` in `@kan/shared`, the matrix the API
+ * enforces, so the sentence cannot promise something the server then refuses.
  *
  * Two refusals belong to the API and are shown as it words them rather than being
  * pre-empted: a board has exactly one owner, and the owner cannot be demoted or
@@ -53,7 +50,7 @@ export function MembersPanel({
     run(() => addMemberAction(boardId, null, formData));
 
   return (
-    <section className="panel" aria-labelledby="members-heading">
+    <section id="members" className="panel members" aria-labelledby="members-heading">
       <h2 id="members-heading">Members</h2>
       <Notice result={result} />
 
@@ -64,7 +61,7 @@ export function MembersPanel({
             <tr>
               <th scope="col">Person</th>
               <th scope="col">Role</th>
-              <th scope="col">May</th>
+              <th scope="col">Can</th>
               {canManage && <th scope="col">Actions</th>}
             </tr>
           </thead>
@@ -77,7 +74,7 @@ export function MembersPanel({
                   <span className="activity-when">{member.email}</span>
                 </th>
                 <td>
-                  <span className="role-tag">{member.role}</span>
+                  <span className="role-tag">{ROLE_NAMES[member.role]}</span>
                 </td>
                 <td className="muted">{describeRole(member.role)}</td>
                 {canManage && (
@@ -108,18 +105,17 @@ export function MembersPanel({
                         >
                           {BOARD_ROLES.filter((role) => role !== 'OWNER').map((role) => (
                             <option key={role} value={role}>
-                              {role}
+                              {ROLE_NAMES[role]}
                             </option>
                           ))}
                         </select>
-                        <button
-                          type="button"
-                          className="button button-small"
+                        <ConfirmButton
+                          label="Remove"
+                          name={member.name}
+                          question={`Remove ${member.name} from this board? You can add them again.`}
                           disabled={pending}
-                          onClick={() => run(() => removeMemberAction(boardId, member.userId))}
-                        >
-                          Remove<span className="visually-hidden"> {member.name}</span>
-                        </button>
+                          onConfirm={() => run(() => removeMemberAction(boardId, member.userId))}
+                        />
                       </div>
                     )}
                   </td>
@@ -131,17 +127,17 @@ export function MembersPanel({
       </div>
 
       {canManage && (
-        <form className="row" action={addMember} onSubmit={keepFields(addMember)}>
-          <div className="field grow" style={{ marginBottom: 0 }}>
+        <form className="row row-form" action={addMember} onSubmit={keepFields(addMember)}>
+          <div className="field grow">
             <label htmlFor="member-email">Add someone by email</label>
-            <input id="member-email" name="email" type="email" required />
+            <input id="member-email" name="email" type="email" autoComplete="off" required />
           </div>
-          <div className="field" style={{ marginBottom: 0 }}>
+          <div className="field">
             <label htmlFor="member-role">Role</label>
             <select id="member-role" name="role" defaultValue="EDITOR">
               {BOARD_ROLES.filter((role) => role !== 'OWNER').map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {ROLE_NAMES[role]}
                 </option>
               ))}
             </select>
@@ -155,17 +151,11 @@ export function MembersPanel({
   );
 }
 
-/**
- * What a role may do, in words, from the matrix rather than from prose.
- *
- * `operationsFor` is the same table `can()` answers with and the API enforces, so
- * a permission granted or withdrawn in `packages/shared/src/roles.ts` changes
- * this sentence with it. The alternative -- a hardcoded caption -- is a promise
- * the server has not made.
- */
 function describeRole(role: BoardRole): string {
-  const operations = operationsFor(role);
-  const verbs = new Set(operations.map((operation) => operation.split('.')[1]));
-  if (verbs.size === 0) return 'nothing';
-  return [...verbs].sort().join(', ');
+  const allowed = [
+    can(role, 'card.move') && 'add, edit and move cards',
+    can(role, 'list.rename') && 'change lists and limits',
+    can(role, 'board.manageMembers') && 'manage members',
+  ].filter(Boolean);
+  return allowed.length > 0 ? allowed.join('; ') : 'look, without changing anything';
 }

@@ -79,6 +79,28 @@ for (const scheme of SCHEMES) {
       await scan(page);
     });
 
+    test('the board while a list and a card are edited, and one is being archived', async ({
+      page,
+    }) => {
+      await signIn(page, ANA.email);
+      await openBoard(page);
+      await page.getByRole('button', { name: 'Edit Backlog' }).click();
+      await page.getByRole('button', { name: 'Archive Done' }).click();
+      await page.locator('.card-title').first().click();
+      await expect(page.getByLabel('Due date')).toBeVisible();
+      await scan(page);
+    });
+
+    test('a refused sign-up, and a page that does not exist', async ({ page }) => {
+      await page.goto('/signup');
+      await page.getByRole('button', { name: 'Create account' }).click();
+      await expect(page.getByLabel('Name')).toBeFocused();
+      await scan(page);
+      await page.goto('/no-such-page');
+      await expect(page.getByRole('link', { name: 'Go to your boards' })).toBeVisible();
+      await scan(page);
+    });
+
     test('the status page', async ({ page }) => {
       await signIn(page, ANA.email);
       await page.goto('/status');

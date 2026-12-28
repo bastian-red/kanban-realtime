@@ -14,7 +14,7 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import type { Ack, Activity, Board, Card, SessionUser } from '@kan/shared';
-import { CLIENT_EVENTS, can, dueFor as computeDue, today } from '@kan/shared';
+import { CLIENT_EVENTS, ROLE_NAMES, can, dueFor as computeDue, today } from '@kan/shared';
 import { useCallback, useMemo, useReducer, useState, type JSX } from 'react';
 
 import { neighboursFor, reduce, type BoardEvent } from '../../lib/board-state';
@@ -112,7 +112,12 @@ export function BoardClient({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     // The keyboard path. Without this sensor the board is pointer-only, which is a
     // WCAG 2.1.1 failure on the app's primary interaction, not a nicety.
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    // `auto`: with a smooth scroll, a card dropped before the board stopped moving
+    // stayed in the list it came from.
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+      scrollBehavior: 'auto',
+    }),
   );
 
   /**
@@ -244,13 +249,19 @@ export function BoardClient({
     () => ({
       addCard: (listId, title) =>
         send(CLIENT_EVENTS.cardCreate, { boardId: board.id, listId, title }),
-      renameCard: async (card, title) => {
-        const ok = await send(CLIENT_EVENTS.cardUpdate, {
-          boardId: board.id,
-          cardId: card.id,
-          expectedVersion: card.version,
-          title,
-        });
+      saveCard: async (card, title, dueOn) => {
+        const changed = {
+          ...(title === card.title ? {} : { title }),
+          ...(dueOn === (card.dueOn ?? '') ? {} : { dueOn: dueOn || null }),
+        };
+        const ok =
+          Object.keys(changed).length === 0 ||
+          (await send(CLIENT_EVENTS.cardUpdate, {
+            boardId: board.id,
+            cardId: card.id,
+            expectedVersion: card.version,
+            ...changed,
+          }));
         if (ok) setEditingCardId(null);
         return ok;
       },
@@ -263,8 +274,16 @@ export function BoardClient({
         if (ok) setEditingCardId(null);
         return ok;
       },
-      renameList: (list, name) =>
-        send(CLIENT_EVENTS.listRename, { boardId: board.id, listId: list.id, name }),
+      saveList: async (list, name, limit) => {
+        const wipLimit = limit === '' ? null : Number(limit);
+        if (name === list.name && wipLimit === list.wipLimit) return true;
+        return send(CLIENT_EVENTS.listRename, {
+          boardId: board.id,
+          listId: list.id,
+          name,
+          wipLimit,
+        });
+      },
       archiveList: (list) =>
         send(CLIENT_EVENTS.listArchive, { boardId: board.id, listId: list.id }),
     }),
@@ -304,8 +323,10 @@ export function BoardClient({
         <div className="grow">
           <h1>{board.name}</h1>
           <p className="lede">
-            <span className="role-tag">{board.role}</span>{' '}
-            {board.members.length === 1 ? '1 member' : `${board.members.length} members`}
+            <span className="role-tag">{ROLE_NAMES[board.role]}</span>{' '}
+            <a href="#members">
+              {board.members.length === 1 ? '1 member' : `${board.members.length} members`}
+            </a>
           </p>
         </div>
         <PresenceBar members={socket.presence} connection={socket.state} currentUserId={user.id} />
@@ -374,7 +395,7 @@ export function BoardClient({
           </div>
         </DndContext>
 
-        <ActivityFeed items={feed} />
+        <ActivityFeed items={feed} timeZone={user.timeZone} />
       </div>
 
       <div className="board-foot">

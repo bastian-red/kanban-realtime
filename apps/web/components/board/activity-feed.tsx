@@ -3,6 +3,9 @@
 import type { JSX } from 'react';
 import type { Activity } from '@kan/shared';
 
+import { afterSubject } from '../../lib/activity';
+import { formatWhen } from '../../lib/when';
+
 /**
  * What has happened on this board, newest first.
  *
@@ -17,7 +20,13 @@ import type { Activity } from '@kan/shared';
  * newest few entries -- a live region containing forty rows re-announces far more
  * than the one line that changed.
  */
-export function ActivityFeed({ items }: { items: Activity[] }): JSX.Element {
+export function ActivityFeed({
+  items,
+  timeZone,
+}: {
+  items: Activity[];
+  timeZone: string;
+}): JSX.Element {
   return (
     // `tabIndex={0}` for the same reason the columns have it: the feed scrolls
     // once there are more than a few entries, and a scrollable region with no way
@@ -35,9 +44,9 @@ export function ActivityFeed({ items }: { items: Activity[] }): JSX.Element {
             <li key={item.id} className="activity-item">
               <span className="activity-actor">{item.actorName}</span> {verbFor(item.type)}{' '}
               <strong>{item.subject}</strong>
-              {item.detail ? ` ${item.detail}` : ''}
+              {afterSubject(item)}
               <time className="activity-when" dateTime={item.createdAt}>
-                {formatWhen(item.createdAt)}
+                {formatWhen(item.createdAt, timeZone)}
               </time>
             </li>
           ))}
@@ -63,7 +72,7 @@ const VERBS: Record<Activity['type'], string> = {
   'member.role_changed': 'changed the role of',
   'member.removed': 'removed',
   'list.created': 'added the list',
-  'list.renamed': 'renamed a list to',
+  'list.renamed': 'changed the list',
   'list.moved': 'moved the list',
   'list.archived': 'archived the list',
   'card.created': 'added',
@@ -74,18 +83,4 @@ const VERBS: Record<Activity['type'], string> = {
 
 function verbFor(type: Activity['type']): string {
   return VERBS[type];
-}
-
-/**
- * A timestamp as `HH:MM`, in the reader's own zone.
- *
- * `Intl` with no explicit locale, deliberately: this is a wall-clock time on a
- * board the reader is looking at right now, and "who moved that, and when" is
- * answered in their zone or not at all. The date lives in the `dateTime`
- * attribute for anything that wants the instant.
- */
-function formatWhen(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(
-    new Date(iso),
-  );
 }

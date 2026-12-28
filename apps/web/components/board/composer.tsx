@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type JSX } from 'react';
 
+import { isBlank } from '@kan/shared';
+
 import { Notice } from '../notice';
 
 /**
@@ -30,6 +32,8 @@ export function Composer({
   submitLabel = 'Save',
   maxLength = 200,
   defaultOpen = false,
+  extra,
+  onCancel,
   onSubmit,
 }: {
   /** The field's accessible name. Never a placeholder: those are not labels. */
@@ -47,11 +51,16 @@ export function Composer({
    * would be a second click to reach a field the person has already asked for.
    */
   defaultOpen?: boolean;
+  /** A second, optional value edited with the first: a card's due date, a list's limit. */
+  extra?: { label: string; hint: string; type: 'date' | 'number'; initialValue: string };
+  /** Closing an always-open form is the parent's job: there is no trigger to go back to. */
+  onCancel?: () => void;
   /** Resolves when the server has answered. The form stays open on failure. */
-  onSubmit: (value: string) => Promise<boolean>;
+  onSubmit: (value: string, extra: string) => Promise<boolean>;
 }): JSX.Element {
   const [open, setOpen] = useState(defaultOpen);
   const [value, setValue] = useState(initialValue);
+  const [extraValue, setExtraValue] = useState(extra?.initialValue ?? '');
   const [pending, setPending] = useState(false);
   const [blank, setBlank] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -84,9 +93,11 @@ export function Composer({
   }, [open]);
 
   const close = (): void => {
-    // Only when there is a trigger to go back to. An always-open composer inside
-    // a card editor has none, and the card's own Done button is where focus
-    // belongs there.
+    if (onCancel) {
+      onCancel();
+      return;
+    }
+    // Only when there is a trigger to go back to.
     restoreFocus.current = !defaultOpen;
     setOpen(false);
     setValue(initialValue);
@@ -113,10 +124,10 @@ export function Composer({
         event.preventDefault();
         const trimmed = value.trim();
         if (pending) return;
-        setBlank(trimmed === '');
-        if (trimmed === '') return;
+        setBlank(isBlank(trimmed));
+        if (isBlank(trimmed)) return;
         setPending(true);
-        void onSubmit(trimmed).then((ok) => {
+        void onSubmit(trimmed, extraValue).then((ok) => {
           setPending(false);
           if (ok) close();
           // On failure the field keeps what was typed and stays open. The error
@@ -146,6 +157,22 @@ export function Composer({
         onChange={(event) => setValue(event.target.value)}
         aria-label={label}
       />
+      {extra && (
+        <div className="composer-extra">
+          <label htmlFor={`composer-extra-${label}`}>{extra.label}</label>
+          <input
+            id={`composer-extra-${label}`}
+            type={extra.type}
+            {...(extra.type === 'number' ? { min: 1, max: 999, step: 1 } : {})}
+            value={extraValue}
+            onChange={(event) => setExtraValue(event.target.value)}
+            aria-describedby={`composer-hint-${label}`}
+          />
+          <p id={`composer-hint-${label}`} className="field-hint">
+            {extra.hint}
+          </p>
+        </div>
+      )}
       <div className="row">
         <button type="submit" className="button button-primary button-small" disabled={pending}>
           {pending ? 'Saving…' : submitLabel}

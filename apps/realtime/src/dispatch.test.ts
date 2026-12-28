@@ -46,6 +46,17 @@ describe('handler', () => {
     expect(responses).toEqual([{ ok: true, data: { moved: 'card-1' } }]);
   });
 
+  it('refuses a NUL character, which the database cannot store', async () => {
+    const d = deps();
+    const { ack, responses } = collector();
+    const run = handler(EVENT, payloadSchema, d, async () => expect.unreachable());
+
+    await run({ cardId: 'card\0' }, ack);
+
+    expect(responses[0]).toMatchObject({ ok: false, error: { code: 'INVALID' } });
+    expect(d.internals).toEqual([]);
+  });
+
   it('acknowledges a result-less handler with an empty object', async () => {
     // `emptyAckSchema` is `{ ok: true, data: {} }` and is `.strict()`. A handler
     // returning undefined would ack `{ ok: true, data: undefined }`, which fails

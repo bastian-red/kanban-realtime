@@ -57,13 +57,15 @@ export class ContractError extends Error {
 }
 
 /** Extract the most useful message a failed response carries. */
-async function errorFrom(path: string, response: Response): Promise<ApiError> {
+async function errorFrom(response: Response): Promise<ApiError> {
   let message = response.statusText || `HTTP ${response.status}`;
   let body: unknown;
   try {
     body = await response.json();
-    const record = body as { message?: unknown; error?: unknown };
-    if (typeof record.message === 'string') {
+    const record = body as { message?: unknown; error?: unknown; errors?: unknown };
+    if (Array.isArray(record.errors) && record.errors.length > 0) {
+      message = record.errors.map((issue: { message: string }) => issue.message).join('. ');
+    } else if (typeof record.message === 'string') {
       message = record.message;
     } else if (Array.isArray(record.message)) {
       // Nest's ValidationPipe answers a 400 with an array of strings, one per
@@ -79,7 +81,7 @@ async function errorFrom(path: string, response: Response): Promise<ApiError> {
   } catch {
     // A non-JSON error body is not worth failing over; the status carries enough.
   }
-  return new ApiError(response.status, `${message} (${path})`, body);
+  return new ApiError(response.status, message, body);
 }
 
 export interface RequestOptions extends Omit<RequestInit, 'body'> {
@@ -117,15 +119,21 @@ export async function apiRequest<T>(
   if (json !== undefined) requestHeaders['content-type'] = 'application/json';
   if (token) requestHeaders.authorization = `Bearer ${token}`;
 
-  const response = await fetch(`${apiBaseUrl()}${path}`, {
-    ...init,
-    headers: requestHeaders,
-    body: json !== undefined ? JSON.stringify(json) : raw,
-    // Authenticated data, every time. See the header comment.
-    cache: 'no-store',
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiBaseUrl()}${path}`, {
+      ...init,
+      headers: requestHeaders,
+      body: json !== undefined ? JSON.stringify(json) : raw,
+      // Authenticated data, every time. See the header comment.
+      cache: 'no-store',
+    });
+  } catch (error) {
+    console.error(`[api] ${path} could not be reached`, error);
+    throw new ApiError(503, 'The server is not answering. Try again in a moment.');
+  }
 
-  if (!response.ok) throw await errorFrom(path, response);
+  if (!response.ok) throw await errorFrom(response);
 
   if (schema === null || response.status === 204) return undefined as T;
 

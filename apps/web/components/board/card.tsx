@@ -6,6 +6,7 @@ import { dueLabel } from '@kan/shared';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
+import { ConfirmButton } from '../confirm-button';
 import { Composer } from './composer';
 
 /**
@@ -33,7 +34,7 @@ export function BoardCard({
   disabled,
   editing,
   onEdit,
-  onRename,
+  onSave,
   onArchive,
 }: {
   card: Card;
@@ -42,7 +43,7 @@ export function BoardCard({
   disabled: boolean;
   editing: boolean;
   onEdit: (cardId: string | null) => void;
-  onRename: (card: Card, title: string) => Promise<boolean>;
+  onSave: (card: Card, title: string, dueOn: string) => Promise<boolean>;
   onArchive: (card: Card) => Promise<boolean>;
 }): JSX.Element {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -68,26 +69,22 @@ export function BoardCard({
             // its title, and a button to reveal the field they just asked for is
             // one click too many.
             defaultOpen
-            onSubmit={(title) => onRename(card, title)}
+            extra={{
+              label: 'Due date',
+              hint: 'Leave it empty for no date.',
+              type: 'date',
+              initialValue: card.dueOn ?? '',
+            }}
+            onCancel={() => onEdit(null)}
+            onSubmit={(title, dueOn) => onSave(card, title, dueOn)}
           />
-          <div className="row">
-            {/*
-              The name says what it archives. A board has one Archive button per
-              column plus this one, and "Archive" alone is five identical
-              accessible names -- ambiguous to a screen reader reading the page
-              out of order, and to anything driving it.
-            */}
-            <button
-              type="button"
-              className="button button-small"
-              onClick={() => void onArchive(card)}
-            >
-              Archive<span className="visually-hidden"> {card.title}</span>
-            </button>
-            <button type="button" className="button button-small" onClick={() => onEdit(null)}>
-              Done<span className="visually-hidden"> editing {card.title}</span>
-            </button>
-          </div>
+          <ConfirmButton
+            label="Archive"
+            name={card.title}
+            question="Archive this card? It leaves the board for everyone, and the app cannot bring it back."
+            quiet
+            onConfirm={() => void onArchive(card)}
+          />
         </>
       ) : (
         <>

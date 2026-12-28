@@ -6,6 +6,7 @@ import {
   cardTitles,
   column,
   createBoard,
+  dragAnnouncement,
   handleFor,
   keyboardMove,
   openBoard,
@@ -39,7 +40,7 @@ test.describe('the board', () => {
     // which is to say not at all. The words are the signal, not a caption on it.
     const chip = column(page, 'In progress').getByLabel(/Work in progress/);
     await expect(chip).toBeVisible();
-    await expect(chip).toHaveText(/\d+\/\d+|\d+ cards|At limit|Over limit/);
+    await expect(chip).toHaveText(/\d+\/\d+|\d+ cards?|At limit|Over limit/);
   });
 
   test('moves a card with the keyboard alone, and it reaches the database', async ({ page }) => {
@@ -65,6 +66,25 @@ test.describe('the board', () => {
     await expect(cardIn(page, 'To', card)).toBeVisible();
   });
 
+  test('a card dropped while the board is still scrolling lands where it was sent', async ({
+    page,
+  }) => {
+    // The third list does not fit beside the activity feed, so the arrow scrolls the board.
+    await createBoard(page, `Scrolling ${Date.now()}`, ['Backlog', 'In progress', 'Done']);
+    const card = await addCard(page, 'In progress', 'Dropped in a hurry');
+
+    await handleFor(page, 'In progress', card).focus();
+    await page.keyboard.press('Space');
+    await expect(dragAnnouncement(page)).toContainText('is over');
+    await page.keyboard.press('ArrowRight');
+    // The pace of a person who knows where the card goes, and does not wait to hear it.
+    await page.waitForTimeout(100);
+    await page.keyboard.press('Space');
+
+    await expect(dragAnnouncement(page)).toContainText('Dropped');
+    await expect(cardIn(page, 'Done', card)).toBeVisible();
+  });
+
   test('adds, renames and archives a card', async ({ page }) => {
     const title = await addCard(page, 'Backlog', `Round trip ${Date.now()}`);
     const renamed = `${title} renamed`;
@@ -80,7 +100,76 @@ test.describe('the board', () => {
     // a screen reader reading the page out of order hears the same word five
     // times -- which is why the fix was in the component, not in this locator.
     await page.getByRole('button', { name: `Archive ${renamed}` }).click();
+    await expect(page.getByRole('button', { name: 'Keep' })).toBeFocused();
+    await page.getByRole('button', { name: 'Yes, archive' }).click();
     await expect(cardIn(page, 'Backlog', renamed)).toHaveCount(0);
+  });
+
+  test('archiving a list asks first, and says how many cards go with it', async ({ page }) => {
+    await createBoard(page, `Archive ${Date.now()}`, ['Only']);
+    await addCard(page, 'Only', 'One');
+    await addCard(page, 'Only', 'Two');
+
+    await page.getByRole('button', { name: 'Archive Only' }).click();
+    await expect(page.getByText(/Archive this list and its 2 cards\?/)).toBeVisible();
+    await page.getByRole('button', { name: 'Keep' }).click();
+    await expect(page.getByRole('button', { name: 'Archive Only' })).toBeFocused();
+    await expect(cardIn(page, 'Only', 'Two')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Archive Only' }).click();
+    await page.getByRole('button', { name: 'Yes, archive' }).click();
+    await expect(column(page, 'Only')).toHaveCount(0);
+  });
+
+  test('sets the limit of a list and the due date of a card', async ({ page }) => {
+    await createBoard(page, `Limits ${Date.now()}`, ['Doing']);
+    await addCard(page, 'Doing', 'Dated');
+
+    await page.getByRole('button', { name: 'Edit Doing' }).click();
+    await page.getByLabel('Card limit').fill('1');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(column(page, 'Doing').getByText('At limit 1/1')).toBeVisible();
+
+    await cardIn(page, 'Doing', 'Dated').click();
+    await page.getByLabel('Due date').fill('2020-01-31');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(column(page, 'Doing').getByText(/Overdue by \d+ days/)).toBeVisible();
+
+    const activity = page.getByRole('complementary', { name: 'Activity' });
+    await expect(activity).toContainText('changed the list Doing (card limit 1)');
+    await expect(activity).toContainText('edited Dated due date');
+
+    // Both can be taken away again, and both survive a reload.
+    await page.reload();
+    await expect(page.getByText('Live', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await page.getByRole('button', { name: 'Edit Doing' }).click();
+    await page.getByLabel('Card limit').fill('');
+    await page.getByRole('button', { name: 'Save' }).click();
+    await expect(column(page, 'Doing').getByText('1 card', { exact: true })).toBeVisible();
+  });
+
+  test('cancelling an edit brings the name and the card back', async ({ page }) => {
+    await page.getByRole('button', { name: 'Edit Backlog' }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByRole('heading', { name: 'Backlog' })).toBeVisible();
+
+    const title = (await cardTitles(page, 'Backlog'))[0]!;
+    await cardIn(page, 'Backlog', title).click();
+    await page.getByLabel(`Rename ${title}`).press('Escape');
+    await expect(cardIn(page, 'Backlog', title)).toBeVisible();
+  });
+
+  test('gives the cards most of the screen, and every list its whole name', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const box = await page.locator('.board-columns').boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThan(560);
+
+    for (const name of BOARD.lists) {
+      const heading = page.getByRole('heading', { name, exact: true });
+      const cut = await heading.evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(cut, `${name} is cut`).toBe(false);
+      expect((await heading.boundingBox())?.width ?? 0).toBeGreaterThan(150);
+    }
   });
 
   test('adds a list, and it takes a position rather than appearing anywhere', async ({ page }) => {

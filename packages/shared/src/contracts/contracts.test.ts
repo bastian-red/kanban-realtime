@@ -24,9 +24,13 @@ import {
 } from './events';
 import { healthSchema, realtimeHealthSchema } from './health';
 import {
+  boardNameInputSchema,
   boardNameSchema,
+  cardTitleInputSchema,
   cardTitleSchema,
+  listNameInputSchema,
   listNameSchema,
+  personNameInputSchema,
   positionSchema,
   versionSchema,
   wipLimitSchema,
@@ -471,14 +475,51 @@ describe('a WIP state always carries its words', () => {
 describe('signup', () => {
   it('words its refusals for a person, because the form shows them as they are', () => {
     const parsed = signupSchema.safeParse({ name: '', email: 'ana', password: 'short' });
-    expect(parsed.error?.issues.map((issue) => issue.message).sort()).toEqual([
-      'Invalid email',
-      'String must contain at least 1 character(s)',
-      'String must contain at least 10 character(s)',
+    expect(parsed.error?.issues.map((issue) => [issue.path[0], issue.message])).toEqual([
+      ['email', 'Enter an email address, like name@example.com'],
+      ['password', 'A password needs at least 10 characters'],
+      ['name', 'A name cannot be blank'],
     ]);
+  });
+
+  it('stores a name without the spaces around it', () => {
+    expect(personNameInputSchema.parse('  Ana Ruiz\u00a0')).toBe('Ana Ruiz');
   });
 });
 
+describe.each([
+  ['a person', personNameInputSchema],
+  ['a board', boardNameInputSchema],
+  ['a list', listNameInputSchema],
+  ['a card', cardTitleInputSchema],
+])('text typed for %s', (_name, schema) => {
+  it.each([
+    ['nothing', ''],
+    ['spaces', '   '],
+    ['no-break spaces', '\u00a0\u202f'],
+    ['ideographic spaces', '\u3000'],
+    ['a zero width space', '\u200b'],
+    ['joiners and direction marks', '\u200d\u2060\u200e'],
+    ['a Hangul filler', '\u3164'],
+    ['a blank Braille pattern', '\u2800'],
+    ['a tab and a line break', '\t\n'],
+    ['control characters', '\u0001'],
+  ])('cannot be only %s', (_kind, text) => {
+    const issues = schema.safeParse(text).error?.issues ?? [];
+    expect(issues.map((issue) => issue.message)).toEqual([
+      expect.stringMatching(/^A (name|title) cannot be blank$/),
+    ]);
+  });
+
+  it.each(['Q', '李', '\u{1f680}', 'Zoe\u0301', '\u{1f9d1}\u200d\u{1f680}', '-'])(
+    'accepts %s',
+    (text) => {
+      expect(schema.parse(text)).toBe(text);
+    },
+  );
+});
+
+// What the API answers. A row stored before the stricter rule above must still load.
 describe.each([
   ['a card title', cardTitleSchema],
   ['a list name', listNameSchema],

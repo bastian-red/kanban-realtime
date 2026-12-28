@@ -42,6 +42,8 @@ async function shot(page: Page, name: string): Promise<void> {
   // Zero-padded, because `10-` sorts before `2-` otherwise and the GIF plays in
   // the wrong order with nothing to indicate it.
   const file = join(SHOTS, `${String(step).padStart(2, '0')}-${name}.png`);
+  // The board, not the members under it, which is where adding somebody leaves the page.
+  await page.evaluate(() => window.scrollTo(0, 0));
   // Animations settled: dnd-kit transitions cards over 180ms and a frame caught
   // mid-transform shows a card floating between two columns, which reads as a
   // rendering bug rather than as a drag.

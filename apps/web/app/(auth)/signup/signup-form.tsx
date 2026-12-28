@@ -1,9 +1,10 @@
 'use client';
 
-import { useActionState, type JSX } from 'react';
+import { useActionState, useEffect, useRef, type JSX } from 'react';
 import { useFormStatus } from 'react-dom';
 
 import { signUpAction } from '../actions';
+import { Field } from '../../../components/field';
 import { Notice } from '../../../components/notice';
 import { keepFields } from '../../../lib/submit-form';
 
@@ -21,47 +22,46 @@ import { keepFields } from '../../../lib/submit-form';
  */
 export function SignupForm(): JSX.Element {
   const [result, action] = useActionState(signUpAction, null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const fields = result && !result.ok ? result.fields : undefined;
+
+  // To the first field that was refused, whose reason a screen reader then reads.
+  useEffect(() => {
+    formRef.current?.querySelector<HTMLInputElement>('[aria-invalid]')?.focus();
+  }, [result]);
 
   return (
-    <form action={action} onSubmit={keepFields(action)} noValidate>
-      <Notice result={result} />
+    <form ref={formRef} action={action} onSubmit={keepFields(action)} noValidate>
+      {fields === undefined && <Notice result={result} />}
 
-      <div className="field">
-        <label htmlFor="name">Name</label>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          autoComplete="name"
-          required
-          aria-describedby="name-hint"
-        />
-        <p id="name-hint" className="field-hint">
-          Shown on your cards and in the board&rsquo;s history.
-        </p>
-      </div>
-
-      <div className="field">
-        <label htmlFor="email">Email</label>
-        <input id="email" name="email" type="email" autoComplete="username" required />
-      </div>
-
-      <div className="field">
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          minLength={10}
-          required
-          aria-describedby="password-hint"
-        />
-        <p id="password-hint" className="field-hint">
-          At least 10 characters. Length is the property that matters; there is no symbol
-          requirement.
-        </p>
-      </div>
+      <Field
+        label="Name"
+        name="name"
+        type="text"
+        autoComplete="name"
+        maxLength={120}
+        required
+        hint="Shown to the people on your boards and in each board’s history."
+        error={fields?.name}
+      />
+      <Field
+        label="Email"
+        name="email"
+        type="email"
+        autoComplete="username"
+        required
+        error={fields?.email}
+      />
+      <Field
+        label="Password"
+        name="password"
+        type="password"
+        autoComplete="new-password"
+        minLength={10}
+        required
+        hint="At least 10 characters. Any characters will do."
+        error={fields?.password}
+      />
 
       <Submit />
     </form>

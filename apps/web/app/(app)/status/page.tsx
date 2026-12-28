@@ -56,7 +56,7 @@ async function probe(name: string, base: string): Promise<Probe> {
       name,
       url: base,
       health: null,
-      error: error instanceof Error ? error.message : String(error),
+      error: `No answer (${error instanceof Error ? error.message : String(error)}).`,
     };
   }
 }
@@ -111,8 +111,10 @@ export default async function StatusPage(): Promise<JSX.Element> {
                   {entry.health.connectedSockets !== undefined && (
                     <>
                       {' · '}
-                      <span className="num">{entry.health.connectedSockets}</span> sockets in{' '}
-                      <span className="num">{entry.health.rooms ?? 0}</span> boards
+                      <span className="num">{entry.health.connectedSockets}</span>{' '}
+                      {entry.health.connectedSockets === 1 ? 'connection' : 'connections'} in{' '}
+                      <span className="num">{entry.health.rooms ?? 0}</span>{' '}
+                      {entry.health.rooms === 1 ? 'board' : 'boards'}
                     </>
                   )}
                 </>

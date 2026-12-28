@@ -114,9 +114,7 @@ test.describe('live sync between two browsers', () => {
     expect(before).toEqual(['Stays put']);
     const renamed = 'Renamed live';
 
-    await column(page, 'Original')
-      .getByRole('button', { name: /^Rename/ })
-      .click();
+    await column(page, 'Original').getByRole('button', { name: /^Edit/ }).click();
     await page.getByLabel(/Rename Original/).fill(renamed);
     await page.getByRole('button', { name: 'Save' }).click();
 

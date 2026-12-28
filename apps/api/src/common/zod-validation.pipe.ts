@@ -1,3 +1,4 @@
+import { hasNul } from '@kan/shared';
 import { BadRequestException, type ArgumentMetadata, type PipeTransform } from '@nestjs/common';
 import type { ZodError, ZodType, z } from 'zod';
 
@@ -38,8 +39,17 @@ export class ZodValidationPipe<T extends ZodType> implements PipeTransform<unkno
 
   transform(value: unknown, _metadata?: ArgumentMetadata): z.infer<T> {
     const result = this.schema.safeParse(value);
-    if (result.success) return result.data;
-    throw new BadRequestException(bodyFor(result.error as ZodError<Record<string, unknown>>));
+    if (!result.success) {
+      throw new BadRequestException(bodyFor(result.error as ZodError<Record<string, unknown>>));
+    }
+
+    const errors = Object.entries(Object(result.data) as object)
+      .filter(([, field]) => hasNul(field))
+      .map(([path]) => ({ path, message: 'Text cannot contain a NUL character' }));
+    if (errors.length > 0) {
+      throw new BadRequestException({ statusCode: 400, message: 'Validation failed', errors });
+    }
+    return result.data;
   }
 }
 

@@ -55,7 +55,7 @@ function board(): Board {
       },
       {
         ...header('l2', 'a1'),
-        wip: { state: 'none', label: '1 cards' },
+        wip: { state: 'none', label: '1 card' },
         cards: [card('c3', 'l2', 'a0')],
       },
     ],

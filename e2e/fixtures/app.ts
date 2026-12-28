@@ -152,6 +152,9 @@ export async function keyboardMove(
   // The lift. Before it the region is empty, or holds the previous drag's last
   // sentence; either way the sensor is not listening for arrows yet.
   await press('Space');
+  // The lift says two things, one after the other. Waiting only for the first makes the
+  // second look like the answer to the arrow, and the drop then comes too soon.
+  await expect(announcement).toContainText('is over');
   for (let index = 0; index < times; index += 1) await press(key);
   await press('Space');
 

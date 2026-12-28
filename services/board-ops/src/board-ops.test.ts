@@ -722,6 +722,23 @@ describe('labels', () => {
   });
 });
 
+describe('changing a list', () => {
+  it.each([
+    [{ name: 'Later' }, '(was "Doing")'],
+    [{ wipLimit: 5 }, '(card limit 5)'],
+    [{ name: 'Later', wipLimit: null }, '(was "Doing", no card limit now)'],
+    [{ name: 'Doing', wipLimit: 2 }, null],
+  ])('%o is told as %s', async (change, detail) => {
+    await updateList(repository, {
+      boardId: BOARD,
+      listId: 'doing',
+      actorId: 'editor',
+      ...change,
+    });
+    expect(repository.activities.at(-1)?.detail).toBe(detail);
+  });
+});
+
 describe('archiving', () => {
   it('takes the card out of the list without deleting it', async () => {
     await archiveCard(repository, {
@@ -780,6 +797,7 @@ describe('wipStateFor', () => {
   // it, so a component cannot render the state without them.
   it.each([
     [0, null, 'none', '0 cards'],
+    [1, null, 'none', '1 card'],
     [3, null, 'none', '3 cards'],
     [1, 3, 'under', '1/3'],
     [3, 3, 'at', 'At limit 3/3'],

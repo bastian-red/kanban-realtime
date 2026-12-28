@@ -21,16 +21,10 @@ export function NewBoardForm(): JSX.Element {
   const [result, action] = useActionState(createBoardAction, null);
 
   return (
-    <form
-      action={action}
-      onSubmit={keepFields(action)}
-      className="panel"
-      style={{ marginBottom: 'var(--s-6)' }}
-      noValidate
-    >
+    <form action={action} onSubmit={keepFields(action)} className="panel new-board" noValidate>
       <Notice result={result} />
-      <div className="row">
-        <div className="field grow" style={{ marginBottom: 0 }}>
+      <div className="row row-form">
+        <div className="field grow">
           <label htmlFor="board-name">New board</label>
           <input id="board-name" name="name" type="text" maxLength={120} required />
         </div>

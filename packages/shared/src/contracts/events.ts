@@ -38,10 +38,11 @@ import {
 } from './board';
 import {
   boardNameSchema,
-  cardTitleSchema,
+  cardTitleInputSchema,
   idSchema,
   instantSchema,
-  listNameSchema,
+  listNameInputSchema,
+  wipLimitSchema,
 } from './primitives';
 
 /**
@@ -178,14 +179,15 @@ export const boardLeaveSchema = z.object({ boardId: idSchema });
 
 export const listCreatePayloadSchema = z.object({
   boardId: idSchema,
-  name: listNameSchema,
+  name: listNameInputSchema,
   afterListId: idSchema.nullable().optional(),
 });
 
 export const listRenamePayloadSchema = z.object({
   boardId: idSchema,
   listId: idSchema,
-  name: listNameSchema,
+  name: listNameInputSchema,
+  wipLimit: wipLimitSchema.optional(),
 });
 
 export const listMovePayloadSchema = moveListSchema.extend({
@@ -201,7 +203,7 @@ export const listArchivePayloadSchema = z.object({
 export const cardCreatePayloadSchema = z.object({
   boardId: idSchema,
   listId: idSchema,
-  title: cardTitleSchema,
+  title: cardTitleInputSchema,
   afterCardId: idSchema.nullable().optional(),
 });
 

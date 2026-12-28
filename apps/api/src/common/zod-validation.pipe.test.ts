@@ -1,4 +1,4 @@
-import { activityQuerySchema, moveCardSchema } from '@kan/shared';
+import { activityQuerySchema, createBoardSchema, moveCardSchema } from '@kan/shared';
 import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 
@@ -63,6 +63,17 @@ describe('ZodValidationPipe', () => {
       for (const issue of bodyOf(error).errors) {
         expect(Object.keys(issue).sort()).toEqual(['message', 'path']);
       }
+    }
+  });
+
+  it('refuses a NUL character, and names the field', () => {
+    try {
+      new ZodValidationPipe(createBoardSchema).transform({ name: 'a\0b' });
+      expect.unreachable('a NUL must not validate');
+    } catch (error) {
+      expect(bodyOf(error).errors).toEqual([
+        { path: 'name', message: 'Text cannot contain a NUL character' },
+      ]);
     }
   });
 

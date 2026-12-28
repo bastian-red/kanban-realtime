@@ -70,6 +70,10 @@ export const metadata: Metadata = {
  */
 export const viewport: Viewport = {
   colorScheme: 'light dark',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#ecedf0' },
+    { media: '(prefers-color-scheme: dark)', color: '#191621' },
+  ],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }): JSX.Element {

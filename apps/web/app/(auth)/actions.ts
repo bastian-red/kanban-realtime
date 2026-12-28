@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 
 import { signIn } from '../../auth';
 import { apiRequest } from '../../lib/api';
-import { describeFailure, failed, type ActionResult } from '../../lib/action-result';
+import { describeFailure, failed, refused, type ActionResult } from '../../lib/action-result';
 import { endpoints } from '../../lib/endpoints';
 
 /**
@@ -29,11 +29,12 @@ export async function signInAction(
   _previous: ActionResult | null,
   formData: FormData,
 ): Promise<ActionResult> {
-  const parsed = credentialsSchema.safeParse({
-    email: formData.get('email'),
-    password: formData.get('password'),
-  });
-  if (!parsed.success) return failed('Enter an email address and a password.');
+  const email = formData.get('email');
+  const password = formData.get('password');
+  if (!email || !password) return failed('Enter an email address and a password.');
+
+  const parsed = credentialsSchema.safeParse({ email, password });
+  if (!parsed.success) return failed('That email and password do not match.');
 
   try {
     await signIn('credentials', { ...parsed.data, redirect: false });
@@ -65,9 +66,7 @@ export async function signUpAction(
     email: formData.get('email'),
     password: formData.get('password'),
   });
-  if (!parsed.success) {
-    return failed(parsed.error.issues.map((issue) => issue.message).join(' '));
-  }
+  if (!parsed.success) return refused(parsed.error);
 
   try {
     await apiRequest(endpoints.signup, sessionUserSchema, { method: 'POST', json: parsed.data });

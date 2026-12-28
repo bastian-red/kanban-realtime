@@ -27,6 +27,33 @@ test('a refused signup keeps the name and the email', async ({ page }) => {
   await expect(page.getByLabel('Email')).toHaveValue(ANA.email);
 });
 
+test('a name nobody can see is refused at sign-up, next to the field', async ({ page }) => {
+  await page.goto('/signup');
+  const name = page.getByLabel('Name');
+  await page.getByLabel('Email').fill('blank-name@kanban.local');
+  await page.getByLabel('Password').fill('long-enough-password');
+
+  for (const blank of ['   ', '\u200b', '\u3164']) {
+    await name.fill(blank);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await expect(name).toHaveAccessibleDescription(/A name cannot be blank/);
+    await expect(name).toBeFocused();
+    await name.fill('Typed again');
+    await page.getByLabel('Email').focus();
+  }
+  await expect(page).toHaveURL(/\/signup$/);
+});
+
+test('sign-up shows every refused field in its place', async ({ page }) => {
+  await page.goto('/signup');
+  await page.getByLabel('Email').fill('ana');
+  await page.getByLabel('Password').fill('short');
+  await page.getByRole('button', { name: 'Create account' }).click();
+  await expect(page.getByLabel('Name')).toHaveAccessibleDescription(/cannot be blank/);
+  await expect(page.getByLabel('Email')).toHaveAccessibleDescription(/Enter an email address/);
+  await expect(page.getByLabel('Password')).toHaveAccessibleDescription(/at least 10 characters/);
+});
+
 test('a refused member keeps the address and the role', async ({ page }) => {
   await signIn(page, ANA.email);
   await createBoard(page, `Members ${Date.now()}`, ['Only']);

@@ -17,13 +17,17 @@
 import { z } from 'zod';
 
 import {
+  boardNameInputSchema,
   boardNameSchema,
   boardRoleSchema,
   calendarDaySchema,
+  cardTitleInputSchema,
   cardTitleSchema,
   idSchema,
   instantSchema,
+  listNameInputSchema,
   listNameSchema,
+  personNameInputSchema,
   positionSchema,
   versionSchema,
   wipLimitSchema,
@@ -34,21 +38,21 @@ import {
 export const credentialsSchema = z.object({
   // Messages are spelled out on this schema and the next because the signup form
   // shows them as they are.
-  email: z.string().email('Invalid email').max(320, 'String must contain at most 320 character(s)'),
+  email: z
+    .string()
+    .email('Enter an email address, like name@example.com')
+    .max(320, 'An email address can have at most 320 characters'),
   // Length only. A composition rule ("one symbol, one digit") measurably pushes
   // people toward `Password1!`, and NIST 800-63B has recommended against them
   // since 2017. Length is the property that matters.
   password: z
     .string()
-    .min(10, 'String must contain at least 10 character(s)')
-    .max(200, 'String must contain at most 200 character(s)'),
+    .min(10, 'A password needs at least 10 characters')
+    .max(200, 'A password can have at most 200 characters'),
 });
 
 export const signupSchema = credentialsSchema.extend({
-  name: z
-    .string()
-    .min(1, 'String must contain at least 1 character(s)')
-    .max(120, 'String must contain at most 120 character(s)'),
+  name: personNameInputSchema,
   timeZone: z.string().min(1).max(64).optional(),
 });
 
@@ -156,7 +160,7 @@ export type WipState = z.infer<typeof wipSchema>['state'];
  * unchanged.
  */
 export function wipStateFor(count: number, limit: number | null): z.infer<typeof wipSchema> {
-  if (limit === null) return { state: 'none', label: `${count} cards` };
+  if (limit === null) return { state: 'none', label: count === 1 ? '1 card' : `${count} cards` };
   if (count > limit) return { state: 'over', label: `Over limit ${count}/${limit}` };
   if (count === limit) return { state: 'at', label: `At limit ${count}/${limit}` };
   return { state: 'under', label: `${count}/${limit}` };
@@ -228,11 +232,11 @@ export const boardSchema = z.object({
   updatedAt: instantSchema,
 });
 
-export const createBoardSchema = z.object({ name: boardNameSchema });
-export const renameBoardSchema = z.object({ name: boardNameSchema });
+export const createBoardSchema = z.object({ name: boardNameInputSchema });
+export const renameBoardSchema = z.object({ name: boardNameInputSchema });
 
 export const createListSchema = z.object({
-  name: listNameSchema,
+  name: listNameInputSchema,
   wipLimit: wipLimitSchema.optional(),
   /**
    * Where to put it, as neighbours rather than as a key. Same reasoning as
@@ -242,13 +246,13 @@ export const createListSchema = z.object({
 });
 
 export const updateListSchema = z.object({
-  name: listNameSchema.optional(),
+  name: listNameInputSchema.optional(),
   wipLimit: wipLimitSchema.optional(),
 });
 
 export const createCardSchema = z.object({
   listId: idSchema,
-  title: cardTitleSchema,
+  title: cardTitleInputSchema,
   description: z.string().max(4000).nullable().optional(),
   dueOn: calendarDaySchema.nullable().optional(),
   assigneeId: idSchema.nullable().optional(),
@@ -277,7 +281,7 @@ export const archiveCardSchema = z.object({ expectedVersion: versionSchema });
 
 export const updateCardSchema = z.object({
   expectedVersion: versionSchema,
-  title: cardTitleSchema.optional(),
+  title: cardTitleInputSchema.optional(),
   description: z.string().max(4000).nullable().optional(),
   dueOn: calendarDaySchema.nullable().optional(),
   assigneeId: idSchema.nullable().optional(),

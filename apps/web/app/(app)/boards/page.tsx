@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { boardSummarySchema } from '@kan/shared';
+import { boardSummarySchema, ROLE_NAMES } from '@kan/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { z } from 'zod';
@@ -45,11 +45,15 @@ export default async function BoardsPage(): Promise<JSX.Element> {
             <Link key={board.id} className="board-card" href={`/boards/${board.id}`}>
               <h2>{board.name}</h2>
               <p className="board-card-meta">
-                <span className="role-tag">{board.role}</span>
-                <span className="num">{board.cardCount}</span>
-                <span>{board.cardCount === 1 ? 'card' : 'cards'}</span>
-                <span className="num">{board.memberCount}</span>
-                <span>{board.memberCount === 1 ? 'member' : 'members'}</span>
+                <span className="role-tag">{ROLE_NAMES[board.role]}</span>
+                <span>
+                  <span className="num">{board.cardCount}</span>{' '}
+                  {board.cardCount === 1 ? 'card' : 'cards'}
+                </span>
+                <span>
+                  <span className="num">{board.memberCount}</span>{' '}
+                  {board.memberCount === 1 ? 'member' : 'members'}
+                </span>
               </p>
             </Link>
           ))}

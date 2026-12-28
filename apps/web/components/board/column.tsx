@@ -5,16 +5,27 @@ import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useState, type JSX } from 'react';
 
+import { ConfirmButton } from '../confirm-button';
 import { BoardCard } from './card';
 import { Composer } from './composer';
 
 type List = Board['lists'][number];
 
+function archiveQuestion({ cards }: List): string {
+  const taken =
+    cards.length === 0
+      ? ''
+      : cards.length === 1
+        ? ' and its card'
+        : ` and its ${cards.length} cards`;
+  return `Archive this list${taken}? The app cannot bring it back.`;
+}
+
 export interface ColumnActions {
   addCard: (listId: string, title: string) => Promise<boolean>;
-  renameCard: (card: Card, title: string) => Promise<boolean>;
+  saveCard: (card: Card, title: string, dueOn: string) => Promise<boolean>;
   archiveCard: (card: Card) => Promise<boolean>;
-  renameList: (list: List, name: string) => Promise<boolean>;
+  saveList: (list: List, name: string, limit: string) => Promise<boolean>;
   archiveList: (list: List) => Promise<boolean>;
 }
 
@@ -72,8 +83,15 @@ export function Column({
             // and a closed composer here would render a second Rename button
             // where the field was asked for.
             defaultOpen
-            onSubmit={async (name) => {
-              const ok = await actions.renameList(list, name);
+            extra={{
+              label: 'Card limit',
+              hint: 'Leave it empty for no limit.',
+              type: 'number',
+              initialValue: list.wipLimit === null ? '' : String(list.wipLimit),
+            }}
+            onCancel={() => setRenaming(false)}
+            onSubmit={async (name, limit) => {
+              const ok = await actions.saveList(list, name, limit);
               if (ok) setRenaming(false);
               return ok;
             }}
@@ -87,30 +105,32 @@ export function Column({
               ("7 cards") and a screen reader reaching it out of context would
               announce a number with no subject.
             */}
-            <span
-              className={`wip wip-${list.wip.state}`}
-              aria-label={`Work in progress: ${list.wip.label}`}
-            >
-              {list.wip.label}
-            </span>
-            {canManage && (
-              <>
-                <button
-                  type="button"
-                  className="button button-quiet button-small"
-                  onClick={() => setRenaming(true)}
-                >
-                  Rename<span className="visually-hidden"> {list.name}</span>
-                </button>
-                <button
-                  type="button"
-                  className="button button-quiet button-small"
-                  onClick={() => void actions.archiveList(list)}
-                >
-                  Archive<span className="visually-hidden"> {list.name}</span>
-                </button>
-              </>
-            )}
+            <div className="column-tools">
+              <span
+                className={`wip wip-${list.wip.state}`}
+                aria-label={`Work in progress: ${list.wip.label}`}
+              >
+                {list.wip.label}
+              </span>
+              {canManage && (
+                <>
+                  <button
+                    type="button"
+                    className="button button-quiet button-small"
+                    onClick={() => setRenaming(true)}
+                  >
+                    Edit<span className="visually-hidden"> {list.name}</span>
+                  </button>
+                  <ConfirmButton
+                    label="Archive"
+                    name={list.name}
+                    question={archiveQuestion(list)}
+                    quiet
+                    onConfirm={() => void actions.archiveList(list)}
+                  />
+                </>
+              )}
+            </div>
           </>
         )}
       </header>
@@ -138,7 +158,7 @@ export function Column({
               disabled={!canEdit}
               editing={editingCardId === card.id}
               onEdit={onEditCard}
-              onRename={actions.renameCard}
+              onSave={actions.saveCard}
               onArchive={actions.archiveCard}
             />
           ))}

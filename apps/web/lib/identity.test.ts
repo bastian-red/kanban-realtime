@@ -90,6 +90,14 @@ describe('visual identity', () => {
     }
   });
 
+  it('paints the browser chrome in the canvas colour of each scheme', () => {
+    const themeColors = [...layout.matchAll(/scheme: (\w+)\)', color: '(#[0-9a-f]{6})'/g)];
+    expect(themeColors.map(([, scheme, color]) => [scheme, color])).toEqual([
+      ['light', IDENTITY.light['--bg']],
+      ['dark', IDENTITY.dark['--bg']],
+    ]);
+  });
+
   it('sets each face as the CSS variable the stylesheet reads', () => {
     // A face imported but never wired to its variable renders as the fallback
     // stack and nobody notices in review.

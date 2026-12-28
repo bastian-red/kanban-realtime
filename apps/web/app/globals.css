@@ -211,8 +211,16 @@ h3 {
   font-size: var(--t-md);
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 a {
@@ -335,6 +343,7 @@ a {
   gap: var(--s-3);
   font-size: var(--t-sm);
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .page {
@@ -384,6 +393,8 @@ a {
   font: inherit;
   font-size: var(--t-sm);
   font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease);
 }
@@ -421,6 +432,11 @@ a {
   color: var(--text);
 }
 
+.button-danger {
+  border-color: var(--wip-over);
+  color: var(--wip-over);
+}
+
 .button-small {
   min-height: 26px;
   padding: var(--s-1) var(--s-2);
@@ -444,6 +460,27 @@ a {
   color: var(--muted);
 }
 
+.field-error {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--wip-over);
+}
+
+/** A question asked in place, before something the app cannot undo. */
+.confirm {
+  width: 100%;
+  padding: var(--s-2);
+  border: 1px solid var(--wip-over);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--t-xs);
+  line-height: var(--lh-snug);
+}
+
+.confirm .row {
+  margin-top: var(--s-2);
+}
+
 input[type='text'],
 input[type='email'],
 input[type='password'],
@@ -460,6 +497,10 @@ textarea {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+
+input[aria-invalid] {
+  border-color: var(--wip-over);
 }
 
 textarea {
@@ -519,6 +560,10 @@ textarea {
    Boards list
    ========================================================================== */
 
+.new-board {
+  margin-bottom: var(--s-6);
+}
+
 .board-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -550,6 +595,7 @@ textarea {
 
 .board-card-meta {
   display: flex;
+  align-items: center;
   gap: var(--s-3);
   font-size: var(--t-xs);
   color: var(--muted);
@@ -574,7 +620,6 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: var(--s-4);
-  height: calc(100vh - 58px);
 }
 
 .board-head {
@@ -623,10 +668,19 @@ textarea {
 }
 
 .column-head {
+  padding: var(--s-3) var(--s-3) var(--s-2);
+}
+
+/* Under the name, not beside it: beside it, the words of the limit pushed the name out. */
+.column-tools {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding: var(--s-3) var(--s-3) var(--s-2);
+  flex-wrap: wrap;
+  margin-top: var(--s-1);
+}
+
+.column-tools .wip {
+  margin-right: auto;
 }
 
 .column-name {
@@ -634,11 +688,6 @@ textarea {
   font-weight: 600;
   font-size: var(--t-sm);
   letter-spacing: 0.01em;
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /**
@@ -762,6 +811,8 @@ textarea {
   font-size: var(--t-md);
   line-height: 1;
   cursor: grab;
+  /* Without this a finger on the handle scrolls the page instead of lifting the card. */
+  touch-action: none;
   /* 24px, which is the WCAG 2.2 target-size minimum. A six-dot glyph is about
      nine pixels wide on its own. */
   min-width: 24px;
@@ -784,6 +835,13 @@ textarea {
   width: 100%;
 }
 
+.composer-extra {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  font-size: var(--t-xs);
+}
+
 /** The trailing column that holds "add a list". Not a real column. */
 .column-new {
   background: none;
@@ -794,6 +852,18 @@ textarea {
 
 .board-foot {
   padding: 0 var(--s-5) var(--s-8);
+}
+
+.members h2 {
+  margin-bottom: var(--s-2);
+}
+
+.members .row-form {
+  margin-top: var(--s-5);
+}
+
+.members td select {
+  width: auto;
 }
 
 .card-meta {
@@ -1043,12 +1113,20 @@ textarea {
   border-bottom: 1px solid var(--rule);
 }
 
-.table th {
+.table thead th {
   font-size: var(--t-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted);
   font-weight: 600;
+}
+
+.table tbody th {
+  font-weight: 600;
+}
+
+.table tbody th .activity-when {
+  font-weight: 400;
 }
 
 /**
@@ -1098,6 +1176,11 @@ textarea {
   margin-bottom: var(--s-2);
 }
 
+.auth-card .lede,
+.page-narrow > .lede {
+  margin-bottom: var(--s-5);
+}
+
 .auth-foot {
   margin-top: var(--s-5);
   font-size: var(--t-sm);
@@ -1113,6 +1196,15 @@ textarea {
   align-items: center;
   gap: var(--s-2);
   flex-wrap: wrap;
+}
+
+/** Fields and their button on one line, level at the bottom. */
+.row-form {
+  align-items: flex-end;
+}
+
+.row-form .field {
+  margin-bottom: 0;
 }
 
 .stack {
@@ -1136,11 +1228,13 @@ textarea {
   color: var(--muted);
 }
 
+/* The rest of the screen under the bar and the board's name. The members come after it,
+   so the cards never have to share this height. */
 .board-body {
   display: flex;
   gap: var(--s-4);
-  flex: 1;
-  min-height: 0;
+  height: calc(100vh - 176px);
+  min-height: 360px;
   padding-right: var(--s-5);
 }
 
@@ -1148,20 +1242,91 @@ textarea {
   /* Stacked, the feed and the members panel would take the height of a one-screen
      board and leave the columns a sliver. The page scrolls instead, and the columns
      keep most of a screen. */
-  .board {
-    height: auto;
-  }
   .board-columns {
     flex: none;
-    height: 70vh;
+  }
+  .column {
+    max-height: 70vh;
   }
   .board-body {
     flex-direction: column;
+    height: auto;
     padding-right: 0;
   }
   .activity {
     width: auto;
     flex: none;
+    max-height: 50vh;
     margin: 0 var(--s-5);
+  }
+}
+
+@media (max-width: 480px) {
+  /* The name is the one thing here nobody needs in order to act. */
+  .topbar-user > span {
+    display: none;
+  }
+  .topbar-nav {
+    margin-left: 0;
+  }
+  .page {
+    padding: var(--s-5) var(--s-3);
+  }
+  .board-head,
+  .board-columns,
+  .board-foot {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .activity {
+    margin: 0;
+  }
+  .page-head > .grow,
+  .board-head > .grow,
+  .row-form > .grow {
+    flex-basis: 100%;
+  }
+  .members .table,
+  .members tbody,
+  .members tr,
+  .members th,
+  .members td {
+    display: block;
+  }
+  .members thead {
+    display: none;
+  }
+  .members tr {
+    padding: var(--s-3) 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .members .table th,
+  .members .table td {
+    padding: var(--s-1) 0;
+    border-bottom: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  /* 16px is where a phone stops zooming into a field that takes the focus. */
+  input:not([type='hidden']),
+  select,
+  textarea {
+    font-size: var(--t-md);
+  }
+  .button,
+  .topbar-link {
+    min-height: 40px;
+  }
+  .topbar-link {
+    display: inline-flex;
+    align-items: center;
+  }
+  .card-handle {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .card-title {
+    min-height: 40px;
   }
 }

@@ -395,12 +395,20 @@ export async function updateList(
       actorId: input.actorId,
       type: 'LIST_RENAMED',
       subject: updated.name,
-      detail:
-        input.name !== undefined && input.name !== existing.name ? `was "${existing.name}"` : null,
+      detail: describeListChange(existing, updated),
     });
 
     return updated;
   });
+}
+
+function describeListChange(before: ListRow, after: ListRow): string | null {
+  const changes: string[] = [];
+  if (after.name !== before.name) changes.push(`was "${before.name}"`);
+  if (after.wipLimit !== before.wipLimit) {
+    changes.push(after.wipLimit === null ? 'no card limit now' : `card limit ${after.wipLimit}`);
+  }
+  return changes.length > 0 ? `(${changes.join(', ')})` : null;
 }
 
 export async function moveList(

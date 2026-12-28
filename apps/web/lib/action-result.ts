@@ -1,3 +1,5 @@
+import type { ZodError } from 'zod';
+
 import { ApiError, ContractError } from './api';
 
 /**
@@ -15,10 +17,20 @@ import { ApiError, ContractError } from './api';
  * `NEXT_REDIRECT` by design and must reach Next, which is why `toActionResult`
  * is never wrapped around a call that redirects.
  */
-export type ActionResult = { ok: true; message: string } | { ok: false; error: string };
+export type ActionResult =
+  | { ok: true; message: string }
+  /** `fields`: the reason per input name, for a form that shows each one in its place. */
+  | { ok: false; error: string; fields?: Record<string, string> };
 
 export const ok = (message: string): ActionResult => ({ ok: true, message });
 export const failed = (error: string): ActionResult => ({ ok: false, error });
+
+/** A form the schema refused: the first reason for each field. */
+export function refused(error: ZodError): ActionResult {
+  const fields: Record<string, string> = {};
+  for (const issue of error.issues) fields[String(issue.path[0] ?? '')] ??= issue.message;
+  return { ok: false, error: Object.values(fields).join('. '), fields };
+}
 
 /**
  * Turn whatever an action threw into a sentence a person can act on.

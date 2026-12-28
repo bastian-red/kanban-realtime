@@ -146,12 +146,11 @@ pnpm --filter @kan/db exec prisma migrate deploy >/dev/null
 
 # Built directly rather than through `turbo run test:integration`, because this
 # lane is about the datastores and turbo's task graph is not what is under test.
-# `@kan/api^...` selects the API's workspace dependencies without the API itself,
-# so a package added to apps/api/package.json next month is built without anyone
-# editing this line. @kan/realtime is built in full because this script runs its
-# compiled output as two separate processes.
-echo "==> Building the packages the API imports"
-pnpm --filter "@kan/api^..." run build >/dev/null
+# `@kan/api...` selects the API and its workspace dependencies, so a package added to
+# apps/api/package.json next month is built without anyone editing this line. The API
+# and @kan/realtime are built in full because the suite runs their compiled output.
+echo "==> Building the API"
+pnpm --filter "@kan/api..." run build >/dev/null
 echo "==> Building the realtime gateway"
 pnpm --filter "@kan/realtime..." run build >/dev/null
 

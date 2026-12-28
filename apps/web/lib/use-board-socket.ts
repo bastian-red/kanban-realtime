@@ -67,6 +67,12 @@ import type { BoardEvent } from './board-state';
  * event log to replay from, and a board is small.
  */
 
+const ACK_TIMEOUT_MS = 10_000;
+const NOT_SAVED =
+  'There is no connection to the board, so that was not saved. Try again when it says Live.';
+const UNANSWERED =
+  'The board did not answer, so that may not be saved. Check it when it says Live again.';
+
 export type ConnectionState = 'connecting' | 'live' | 'down';
 
 export interface BoardSocket {
@@ -178,7 +184,9 @@ export function useBoardSocket(options: UseBoardSocketOptions): BoardSocket {
     socket.on('disconnect', () => setState('down'));
     socket.on('connect_error', (error: Error) => {
       setState('down');
-      onErrorRef.current(error.message);
+      // A lost connection is retried, and the word beside the presence says so. Only a
+      // refused one needs the person: `active` is false when nothing will try again.
+      if (!socket.active) onErrorRef.current(error.message);
     });
 
     on(SERVER_EVENTS.boardState, boardSchema, (board: Board) =>
@@ -252,11 +260,19 @@ export function useBoardSocket(options: UseBoardSocketOptions): BoardSocket {
     if (!socket?.connected) {
       return Promise.resolve({
         ok: false,
-        error: { code: 'INTERNAL', message: 'Not connected to the board.', event },
+        error: { code: 'INTERNAL', message: NOT_SAVED, event },
       });
     }
     return new Promise<Ack<T>>((resolve) => {
-      socket.emit(event, payload, (ack: Ack<T>) => resolve(ack));
+      // With a time limit, because the answer to a change sent just before the connection
+      // drops never comes, and the form would say "Saving…" for ever.
+      socket
+        .timeout(ACK_TIMEOUT_MS)
+        .emit(event, payload, (error: Error | null, ack: Ack<T>) =>
+          resolve(
+            error ? { ok: false, error: { code: 'INTERNAL', message: UNANSWERED, event } } : ack,
+          ),
+        );
     });
   }, []);
 

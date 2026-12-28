@@ -98,6 +98,42 @@ export const listNameSchema = z.string().regex(notBlank, 'A name cannot be blank
 export const boardNameSchema = z.string().regex(notBlank, 'A name cannot be blank').max(120);
 
 /**
+ * A character somebody can see. The rest is spaces of any width, control characters and
+ * the ones that draw nothing, such as U+200B, U+3164 and the blank Braille pattern U+2800.
+ */
+const VISIBLE = /[^\s\p{Cc}\p{Z}\p{Default_Ignorable_Code_Point}\u2800]/u;
+
+/** Would this text look empty on the page? The one rule for every name and title typed. */
+export const isBlank = (text: string): boolean => !VISIBLE.test(text);
+
+/** Postgres cannot store a NUL character in text, so no payload may carry one. */
+export const hasNul = (value: unknown): boolean =>
+  typeof value === 'string'
+    ? value.includes('\0')
+    : typeof value === 'object' && value !== null && Object.values(value).some(hasNul);
+
+const refuseBlank = [(text: string) => !isBlank(text), 'A name cannot be blank'] as const;
+
+/** What a person sends. Stricter than what the API answers, so older rows still load. */
+export const cardTitleInputSchema = z
+  .string()
+  .max(200)
+  .refine((title) => !isBlank(title), 'A title cannot be blank');
+export const listNameInputSchema = z
+  .string()
+  .max(80)
+  .refine(...refuseBlank);
+export const boardNameInputSchema = z
+  .string()
+  .max(120)
+  .refine(...refuseBlank);
+export const personNameInputSchema = z
+  .string('A name cannot be blank')
+  .trim()
+  .max(120, 'A name can have at most 120 characters')
+  .refine(...refuseBlank);
+
+/**
  * A work-in-progress limit on a list.
  *
  * Nullable for "no limit", and strictly positive when set: a limit of zero means

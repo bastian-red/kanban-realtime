@@ -28,6 +28,13 @@ export const BOARD_ROLES = ['OWNER', 'EDITOR', 'VIEWER'] as const;
 
 export type BoardRole = (typeof BOARD_ROLES)[number];
 
+/** The role as a person reads it. */
+export const ROLE_NAMES: Readonly<Record<BoardRole, string>> = {
+  OWNER: 'Owner',
+  EDITOR: 'Editor',
+  VIEWER: 'Viewer',
+};
+
 /**
  * Every distinct thing a member can attempt.
  *

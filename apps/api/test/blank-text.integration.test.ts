@@ -1,3 +1,5 @@
+import { sessionUserSchema } from '@kan/shared';
+import { hashPassword } from '@kan/shared/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -14,11 +16,11 @@ import {
   type TestUser,
 } from './harness';
 
-const BLANK = '   ';
+const BLANK = ' \u200b\u3164 ';
 
 /**
- * The database refuses a title or a name of only spaces. Both transports have to refuse
- * it first, or the person gets a server error.
+ * A name nobody can see. The database refuses titles of only spaces, and both transports
+ * have to refuse them first, or the person gets a server error.
  */
 describe('text made only of spaces', () => {
   let harness: Harness;
@@ -74,6 +76,33 @@ describe('text made only of spaces', () => {
       .send(body());
     expect(response.status).toBe(400);
     expect(response.body.errors[0].message).toMatch(/cannot be blank/);
+  });
+
+  it.each(['   ', '\u00a0', '\u200b', '\u3164'])(
+    'is refused as the name of a new account (%j)',
+    async (name) => {
+      const response = await harness.http
+        .post('/auth/signup')
+        .send({ name, email: 'blank-signup@test.local', password: 'long-enough-password' });
+      expect(response.status).toBe(400);
+      expect(response.body.errors).toEqual([{ path: 'name', message: 'A name cannot be blank' }]);
+    },
+  );
+
+  it('does not lock out an account that already has such a name', async () => {
+    const user = await harness.prisma.user.create({
+      data: {
+        email: `blank-old-${Date.now()}@test.local`,
+        name: '   ',
+        passwordHash: hashPassword('long-enough-password'),
+      },
+    });
+    const response = await harness.http
+      .post('/auth/login')
+      .send({ email: user.email, password: 'long-enough-password' });
+    await harness.prisma.user.delete({ where: { id: user.id } });
+    expect(response.status).toBeLessThan(300);
+    expect(sessionUserSchema.parse(response.body).name).toBe('   ');
   });
 
   it.each([

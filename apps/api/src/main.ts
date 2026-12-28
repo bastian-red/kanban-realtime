@@ -60,7 +60,9 @@ async function bootstrap(): Promise<void> {
   // limit locks out everyone else.
   app.set('trust proxy', 1);
 
-  app.enableShutdownHooks();
+  // Exits with 0. By default Nest sends the signal to itself again, and a container's
+  // first process ignores a signal it has no handler for.
+  app.enableShutdownHooks([], { useProcessExit: true });
   app.get(PrismaService).enableShutdownHooks(app);
 
   await app.listen(config.port, '0.0.0.0');

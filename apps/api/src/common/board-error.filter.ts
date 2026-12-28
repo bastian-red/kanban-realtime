@@ -19,19 +19,17 @@
  *   RATE_LIMITED -> 429.
  *   INTERNAL     -> 500, and its message is NOT sent to the client.
  *
+ * Anything else is answered by Nest, except a Postgres that is away, which is a 503.
+ *
  * The body carries the code as well as the status, because a client that has to
  * infer "was this stale or was it a genuine conflict" from a shared 409 ends up
  * matching on prose.
  */
 import { BoardOpError } from '@kan/board-ops';
+import { isUnavailable } from '@kan/db';
 import type { ErrorCode } from '@kan/shared';
-import {
-  type ArgumentsHost,
-  Catch,
-  type ExceptionFilter,
-  HttpStatus,
-  Logger,
-} from '@nestjs/common';
+import { type ArgumentsHost, Catch, HttpStatus, Logger } from '@nestjs/common';
+import { BaseExceptionFilter } from '@nestjs/core';
 import type { Response } from 'express';
 
 const STATUS_FOR: Record<ErrorCode, HttpStatus> = {
@@ -49,12 +47,27 @@ export interface BoardErrorBody {
   message: string;
 }
 
-@Catch(BoardOpError)
-export class BoardErrorFilter implements ExceptionFilter<BoardOpError> {
+@Catch()
+export class BoardErrorFilter extends BaseExceptionFilter {
   private readonly logger = new Logger(BoardErrorFilter.name);
 
-  catch(exception: BoardOpError, host: ArgumentsHost): void {
+  override catch(exception: unknown, host: ArgumentsHost): void {
     const response = host.switchToHttp().getResponse<Response>();
+
+    if (isUnavailable(exception)) {
+      this.logger.error('Postgres is not answering');
+      response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
+        code: 'INTERNAL',
+        message: 'The server cannot reach its database right now. Try again in a moment.',
+      });
+      return;
+    }
+    // Nest's own errors, and the ones nobody planned for, keep Nest's answer.
+    if (!(exception instanceof BoardOpError)) {
+      super.catch(exception, host);
+      return;
+    }
+
     const status = STATUS_FOR[exception.code] ?? HttpStatus.INTERNAL_SERVER_ERROR;
 
     if (status >= 500) {
