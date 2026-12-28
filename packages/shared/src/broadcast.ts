@@ -24,7 +24,7 @@
  * missed the event resyncs on its next reconnect. `onFailure` exists so the caller
  * can log that rather than swallow it.
  */
-import type { Activity, Card, ListHeader, Member, Wip } from './contracts/board';
+import type { Activity, Card, Label, ListHeader, Member, Wip } from './contracts/board';
 import { wipStateFor } from './contracts/board';
 import { SERVER_EVENTS } from './contracts/events';
 import type { PresenceMember } from './contracts/events';
@@ -149,6 +149,15 @@ export class BoardBroadcast {
 
   cardArchived(boardId: string, card: Pick<Card, 'id' | 'listId'>): void {
     this.send(SERVER_EVENTS.cardArchived, boardId, { cardId: card.id, listId: card.listId });
+  }
+
+  labelCreated(boardId: string, label: Label): void {
+    this.send(SERVER_EVENTS.labelCreated, boardId, { label });
+  }
+
+  /** The label leaves every card that wore it, so the id is enough. */
+  labelDeleted(boardId: string, labelId: string): void {
+    this.send(SERVER_EVENTS.labelDeleted, boardId, { labelId });
   }
 
   memberChanged(boardId: string, members: readonly Member[]): void {

@@ -305,6 +305,13 @@ function wrap(tx: Tx, appended: ActivityRow[]): BoardTx {
       return tx.card.findUnique({ where: { id: cardId } });
     },
 
+    async restoreCard(cardId) {
+      return tx.card.update({
+        where: { id: cardId },
+        data: { archivedAt: null, version: { increment: 1 } },
+      });
+    },
+
     async insertList({ boardId, name, position, wipLimit }) {
       return tx.list.create({ data: { boardId, name, position, wipLimit } });
     },
@@ -322,6 +329,10 @@ function wrap(tx: Tx, appended: ActivityRow[]): BoardTx {
 
     async archiveList(listId) {
       return tx.list.update({ where: { id: listId }, data: { archivedAt: new Date() } });
+    },
+
+    async restoreList(listId) {
+      return tx.list.update({ where: { id: listId }, data: { archivedAt: null } });
     },
 
     async appendActivity(activity: NewActivity): Promise<ActivityRow> {

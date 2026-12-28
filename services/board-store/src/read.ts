@@ -18,7 +18,16 @@
  */
 import type { ActivityRow, CardRow } from '@kan/board-ops';
 import type { PrismaClient } from '@kan/db';
-import type { Activity, Board, BoardRole, Card, Label, List, Member } from '@kan/shared';
+import type {
+  Activity,
+  Board,
+  BoardArchive,
+  BoardRole,
+  Card,
+  Label,
+  List,
+  Member,
+} from '@kan/shared';
 import { can, fromUtcDate, initialsOf, wipStateFor } from '@kan/shared';
 
 /**
@@ -165,6 +174,51 @@ export async function readBoard(
   };
 }
 
+/** Enough to find what was archived by mistake, without sending years of finished work. */
+const ARCHIVE_LIMIT = 100;
+
+/** What was archived on a board. The caller has checked that the reader may see the board. */
+export async function readArchive(prisma: PrismaClient, boardId: string): Promise<BoardArchive> {
+  const newest = { orderBy: { archivedAt: 'desc' }, take: ARCHIVE_LIMIT } as const;
+  const [lists, cards] = await Promise.all([
+    prisma.list.findMany({
+      where: { boardId, archivedAt: { not: null } },
+      ...newest,
+      select: {
+        id: true,
+        name: true,
+        archivedAt: true,
+        _count: { select: { cards: { where: { archivedAt: null } } } },
+      },
+    }),
+    prisma.card.findMany({
+      where: { archivedAt: { not: null }, list: { boardId } },
+      ...newest,
+      select: {
+        id: true,
+        title: true,
+        archivedAt: true,
+        list: { select: { name: true, archivedAt: true } },
+      },
+    }),
+  ]);
+  return {
+    lists: lists.map(({ id, name, archivedAt, _count }) => ({
+      id,
+      name,
+      cardCount: _count.cards,
+      archivedAt: archivedAt!.toISOString(),
+    })),
+    cards: cards.map(({ id, title, archivedAt, list }) => ({
+      id,
+      title,
+      listName: list.name,
+      listArchived: list.archivedAt !== null,
+      archivedAt: archivedAt!.toISOString(),
+    })),
+  };
+}
+
 /**
  * A card's labels, ordered by name.
  *
@@ -207,10 +261,12 @@ const CONTRACT_TYPE = {
   LIST_RENAMED: 'list.renamed',
   LIST_MOVED: 'list.moved',
   LIST_ARCHIVED: 'list.archived',
+  LIST_RESTORED: 'list.restored',
   CARD_CREATED: 'card.created',
   CARD_UPDATED: 'card.updated',
   CARD_MOVED: 'card.moved',
   CARD_ARCHIVED: 'card.archived',
+  CARD_RESTORED: 'card.restored',
 } as const;
 
 export function toContractType(type: keyof typeof CONTRACT_TYPE): Activity['type'] {

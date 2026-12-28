@@ -14,6 +14,8 @@ import {
   listCreatedSchema,
   listMovedSchema,
   listUpdatedSchema,
+  labelCreatedSchema,
+  labelDeletedSchema,
   memberChangedSchema,
   presenceChangedSchema,
 } from './contracts/events';
@@ -188,6 +190,8 @@ describe('BoardBroadcast', () => {
       detail: 'To Doing',
       createdAt: '2026-08-09T10:05:00.000Z',
     });
+    broadcast.labelCreated(BOARD, { id: 'clx0label00000000000', name: 'Bug', colorSlot: 0 });
+    broadcast.labelDeleted(BOARD, 'clx0label00000000000');
     broadcast.presenceChanged(BOARD, [
       {
         userId: 'clx0user000000000000',
@@ -210,12 +214,14 @@ describe('BoardBroadcast', () => {
       [SERVER_EVENTS.cardUpdated]: cardUpdatedSchema,
       [SERVER_EVENTS.cardMoved]: cardMovedSchema,
       [SERVER_EVENTS.cardArchived]: cardArchivedSchema,
+      [SERVER_EVENTS.labelCreated]: labelCreatedSchema,
+      [SERVER_EVENTS.labelDeleted]: labelDeletedSchema,
       [SERVER_EVENTS.memberChanged]: memberChangedSchema,
       [SERVER_EVENTS.activityAppended]: activityAppendedSchema,
       [SERVER_EVENTS.presenceChanged]: presenceChangedSchema,
     };
 
-    expect(sent).toHaveLength(12);
+    expect(sent).toHaveLength(14);
     for (const entry of sent) {
       expect(entry.room).toBe(boardRoom(BOARD));
       const schema = schemas[entry.event];

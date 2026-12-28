@@ -304,6 +304,49 @@ export async function archiveCard(
   });
 }
 
+/**
+ * Bring an archived card back to the list it left.
+ *
+ * It keeps the position it had, which nothing else could take meanwhile: the unique
+ * index covers archived rows too.
+ */
+export async function restoreCard(
+  repository: BoardRepository,
+  input: { boardId: string; cardId: string; actorId: string },
+): Promise<CardRow> {
+  await requirePermission(repository, input.boardId, input.actorId, 'card.archive');
+
+  return inTransaction(repository, undefined, async (tx) => {
+    const existing = await tx.findCard(input.cardId);
+    if (!existing) throw notFound('That card no longer exists.');
+    // Held, so the list is not archived between the check and the write.
+    await tx.lockLists(input.boardId, [existing.listId]);
+
+    const list = await tx.findList(existing.listId);
+    if (!list || list.boardId !== input.boardId) {
+      throw invalid('That card belongs to a different board.');
+    }
+    if (list.archivedAt !== null) throw invalid(`Restore the list ${list.name} first.`);
+
+    const current = await tx.findCard(input.cardId);
+    if (!current) throw notFound('That card no longer exists.');
+    // Somebody else already brought it back. That is what was asked for.
+    if (current.archivedAt === null) return current;
+
+    const restored = await tx.restoreCard(input.cardId);
+    if (!restored) throw notFound('That card no longer exists.');
+
+    await tx.appendActivity({
+      boardId: input.boardId,
+      actorId: input.actorId,
+      type: 'CARD_RESTORED',
+      subject: restored.title,
+      detail: list.name,
+    });
+    return restored;
+  });
+}
+
 export interface CreateListInput {
   boardId: string;
   actorId: string;
@@ -483,6 +526,36 @@ export async function archiveList(
     });
 
     return archived;
+  });
+}
+
+/** Bring an archived list back, with the cards it held. */
+export async function restoreList(
+  repository: BoardRepository,
+  input: { boardId: string; listId: string; actorId: string },
+): Promise<ListRow> {
+  await requirePermission(repository, input.boardId, input.actorId, 'list.archive');
+
+  return inTransaction(repository, undefined, async (tx) => {
+    await tx.lockLists(input.boardId, [input.listId]);
+    const existing = await tx.findList(input.listId);
+    if (!existing) throw notFound('That list no longer exists.');
+    if (existing.boardId !== input.boardId) {
+      throw invalid('That list belongs to a different board.');
+    }
+    if (existing.archivedAt === null) return existing;
+
+    const restored = await tx.restoreList(input.listId);
+    if (!restored) throw notFound('That list no longer exists.');
+
+    await tx.appendActivity({
+      boardId: input.boardId,
+      actorId: input.actorId,
+      type: 'LIST_RESTORED',
+      subject: restored.name,
+      detail: null,
+    });
+    return restored;
   });
 }
 

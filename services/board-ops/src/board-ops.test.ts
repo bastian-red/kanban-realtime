@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   archiveCard,
   archiveList,
+  restoreCard,
+  restoreList,
   BoardOpError,
   createCard,
   createList,
@@ -397,6 +399,10 @@ describe('the permission matrix, through the real operations', () => {
       }),
     'card.archive': (actor) =>
       archiveCard(repository, { boardId: BOARD, cardId: 'c1', actorId: actor, expectedVersion: 0 }),
+    'card.restore': (actor) =>
+      restoreCard(repository, { boardId: BOARD, cardId: 'c1', actorId: actor }),
+    'list.restore': (actor) =>
+      restoreList(repository, { boardId: BOARD, listId: 'gone', actorId: actor }),
     'list.create': (actor) =>
       createList(repository, { boardId: BOARD, actorId: actor, name: 'New' }),
     'list.rename': (actor) =>
@@ -789,6 +795,40 @@ describe('archiving', () => {
       title: 'Last',
     });
     expect(repository.order('todo')).toEqual(['c1', 'c2', card.id]);
+  });
+});
+
+describe('restoring', () => {
+  const at = { boardId: BOARD, actorId: 'editor' };
+
+  it('puts a card back where it was, and says so in the history', async () => {
+    await archiveCard(repository, { ...at, cardId: 'c2', expectedVersion: 0 });
+    const card = await restoreCard(repository, { ...at, cardId: 'c2' });
+    expect(repository.order('todo')).toEqual(['c1', 'c2', 'c3']);
+    // A tab that still holds the archived version must not write over it.
+    expect(card.version).toBe(2);
+    expect(repository.activities.at(-1)).toMatchObject({
+      type: 'CARD_RESTORED',
+      subject: 'Second',
+    });
+  });
+
+  it('asks for the list first when the list is archived too', async () => {
+    await archiveCard(repository, { ...at, cardId: 'c2', expectedVersion: 0 });
+    await archiveList(repository, { ...at, listId: 'todo' });
+    expect(await codeOf(restoreCard(repository, { ...at, cardId: 'c2' }))).toBe('INVALID');
+
+    await restoreList(repository, { ...at, listId: 'todo' });
+    await restoreCard(repository, { ...at, cardId: 'c2' });
+    expect(repository.order('todo')).toEqual(['c1', 'c2', 'c3']);
+  });
+
+  it('changes nothing the second time, and writes no second line', async () => {
+    await restoreList(repository, { ...at, listId: 'gone' });
+    const lines = repository.activities.length;
+    await restoreList(repository, { ...at, listId: 'gone' });
+    await restoreCard(repository, { ...at, cardId: 'c1' });
+    expect(repository.activities).toHaveLength(lines);
   });
 });
 

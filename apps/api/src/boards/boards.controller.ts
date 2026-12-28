@@ -17,6 +17,7 @@ import {
   archiveCardSchema,
   createBoardSchema,
   createCardSchema,
+  createLabelSchema,
   createListSchema,
   moveCardSchema,
   moveListSchema,
@@ -26,7 +27,19 @@ import {
   updateMemberSchema,
   wireDayToUtc,
 } from '@kan/shared';
-import { Body, Controller, Delete, Get, Inject, Param, Patch, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
 
 import { CurrentUser } from '../common/current-user.decorator';
 import type { TokenUser } from '../common/service-token.guard';
@@ -174,6 +187,49 @@ export class BoardsController {
     @Param('listId') listId: string,
   ) {
     return this.boards.archiveList(user, { boardId, listId });
+  }
+
+  /** What was archived, for the panel that brings it back. */
+  @Get(':boardId/archive')
+  archive(@CurrentUser() user: TokenUser, @Param('boardId') boardId: string) {
+    return this.boards.archive(boardId, user.id);
+  }
+
+  @Post(':boardId/lists/:listId/restore')
+  restoreList(
+    @CurrentUser() user: TokenUser,
+    @Param('boardId') boardId: string,
+    @Param('listId') listId: string,
+  ) {
+    return this.boards.restoreList(user, { boardId, listId });
+  }
+
+  @Post(':boardId/cards/:cardId/restore')
+  restoreCard(
+    @CurrentUser() user: TokenUser,
+    @Param('boardId') boardId: string,
+    @Param('cardId') cardId: string,
+  ) {
+    return this.boards.restoreCard(user, { boardId, cardId });
+  }
+
+  @Post(':boardId/labels')
+  createLabel(
+    @CurrentUser() user: TokenUser,
+    @Param('boardId') boardId: string,
+    @Body(new ZodValidationPipe(createLabelSchema)) body: { name: string },
+  ) {
+    return this.boards.createLabel(boardId, user, body.name);
+  }
+
+  @Delete(':boardId/labels/:labelId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  deleteLabel(
+    @CurrentUser() user: TokenUser,
+    @Param('boardId') boardId: string,
+    @Param('labelId') labelId: string,
+  ) {
+    return this.boards.deleteLabel(boardId, user, labelId);
   }
 
   @Post(':boardId/cards')

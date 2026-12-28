@@ -854,6 +854,51 @@ textarea {
   padding: 0 var(--s-5) var(--s-8);
 }
 
+.board-foot > .panel + .panel {
+  margin-top: var(--s-4);
+}
+
+.label-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1) var(--s-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--t-xs);
+}
+
+.label-option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  min-height: 24px;
+}
+
+.label-list,
+.archive-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  margin: var(--s-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.label-list > li,
+.archive-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  overflow-wrap: anywhere;
+}
+
+.archive-list > li > .grow {
+  min-width: 0;
+}
+
 .members h2 {
   margin-bottom: var(--s-2);
 }

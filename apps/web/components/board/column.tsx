@@ -1,6 +1,6 @@
 'use client';
 
-import type { Board, Card, Due } from '@kan/shared';
+import type { Board, Card, Due, Label } from '@kan/shared';
 import { useDroppable } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { useState, type JSX } from 'react';
@@ -18,12 +18,12 @@ function archiveQuestion({ cards }: List): string {
       : cards.length === 1
         ? ' and its card'
         : ` and its ${cards.length} cards`;
-  return `Archive this list${taken}? The app cannot bring it back.`;
+  return `Archive this list${taken}? You can bring it back from Archived, below the board.`;
 }
 
 export interface ColumnActions {
   addCard: (listId: string, title: string) => Promise<boolean>;
-  saveCard: (card: Card, title: string, dueOn: string) => Promise<boolean>;
+  saveCard: (card: Card, title: string, dueOn: string, labelIds: string[]) => Promise<boolean>;
   archiveCard: (card: Card) => Promise<boolean>;
   saveList: (list: List, name: string, limit: string) => Promise<boolean>;
   archiveList: (list: List) => Promise<boolean>;
@@ -45,6 +45,7 @@ export interface ColumnActions {
  */
 export function Column({
   list,
+  labels,
   dueFor,
   canEdit,
   canManage,
@@ -54,6 +55,8 @@ export function Column({
   actions,
 }: {
   list: List;
+  /** Every label of the board, for the card that is being edited. */
+  labels: Label[];
   dueFor: (card: Card) => Due;
   canEdit: boolean;
   /** Renaming and archiving a column are separate permissions from moving a card. */
@@ -154,6 +157,7 @@ export function Column({
             <BoardCard
               key={card.id}
               card={card}
+              boardLabels={labels}
               due={dueFor(card)}
               disabled={!canEdit}
               editing={editingCardId === card.id}

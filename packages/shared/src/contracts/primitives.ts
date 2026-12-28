@@ -123,6 +123,11 @@ export const listNameInputSchema = z
   .string()
   .max(80)
   .refine(...refuseBlank);
+export const labelNameInputSchema = z
+  .string()
+  .trim()
+  .max(40)
+  .refine(...refuseBlank);
 export const boardNameInputSchema = z
   .string()
   .max(120)

@@ -46,6 +46,16 @@ export const endpoints = {
   listArchive: (boardId: string, listId: string): string =>
     `/boards/${id(boardId)}/lists/${id(listId)}/archive`,
 
+  listRestore: (boardId: string, listId: string): string =>
+    `/boards/${id(boardId)}/lists/${id(listId)}/restore`,
+  cardRestore: (boardId: string, cardId: string): string =>
+    `/boards/${id(boardId)}/cards/${id(cardId)}/restore`,
+  boardArchive: (boardId: string): string => `/boards/${id(boardId)}/archive`,
+
+  labels: (boardId: string): string => `/boards/${id(boardId)}/labels`,
+  label: (boardId: string, labelId: string): string =>
+    `/boards/${id(boardId)}/labels/${id(labelId)}`,
+
   cards: (boardId: string): string => `/boards/${id(boardId)}/cards`,
   card: (boardId: string, cardId: string): string => `/boards/${id(boardId)}/cards/${id(cardId)}`,
   cardMove: (boardId: string, cardId: string): string =>

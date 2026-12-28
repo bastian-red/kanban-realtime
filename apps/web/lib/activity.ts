@@ -12,6 +12,8 @@ export function afterSubject({ type, detail }: Pick<Activity, 'type' | 'detail'>
       return ` to ${detail}`;
     case 'card.archived':
       return ` from ${detail}`;
+    case 'card.restored':
+      return ` to ${detail}`;
     case 'member.added':
       return ` as ${roleNames(detail)}`;
     case 'member.removed':

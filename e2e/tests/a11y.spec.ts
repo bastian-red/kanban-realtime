@@ -88,6 +88,9 @@ for (const scheme of SCHEMES) {
       await page.getByRole('button', { name: 'Archive Done' }).click();
       await page.locator('.card-title').first().click();
       await expect(page.getByLabel('Due date')).toBeVisible();
+      await expect(page.getByRole('group', { name: 'Labels' })).toBeVisible();
+      await page.getByRole('button', { name: 'Show archived' }).click();
+      await expect(page.getByRole('button', { name: 'Hide archived' })).toBeVisible();
       await scan(page);
     });
 

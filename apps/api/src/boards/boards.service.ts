@@ -18,6 +18,8 @@
 import {
   archiveCard as archiveCardOp,
   archiveList as archiveListOp,
+  restoreCard as restoreCardOp,
+  restoreList as restoreListOp,
   createCard as createCardOp,
   createList as createListOp,
   DEFAULT_MAX_ATTEMPTS,
@@ -31,28 +33,48 @@ import type { ActivityRow, ListRow } from '@kan/board-ops';
 import {
   hydrateCard,
   PrismaBoardRepository,
+  readArchive,
   readBoard,
   toActivity,
   toContractType,
 } from '@kan/board-store';
-import { isForeignKeyViolation, isNotFound, type Prisma } from '@kan/db';
+import {
+  isForeignKeyViolation,
+  isNotFound,
+  isUniqueViolation,
+  LABEL_NAME_UNIQUE,
+  type Prisma,
+} from '@kan/db';
 import type {
   Activity,
   ActivityPage,
   Board,
+  BoardArchive,
   BoardRole,
   BoardSummary,
   Card,
+  Label,
   Member,
 } from '@kan/shared';
 import { can, initialsOf, toListHeader } from '@kan/shared';
-import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import type { TokenUser } from '../common/service-token.guard';
 import type { ApiConfig } from '../config/config';
 import { API_CONFIG } from '../config/config.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { RealtimeEmitter } from '../realtime/realtime.emitter';
+
+/** Colours in the board palette. `labelSchema.colorSlot` is one of them. */
+const LABEL_COLORS = 8;
+/** More than anybody picks from by eye, and few enough to send with every board. */
+const MAX_LABELS = 40;
 
 @Injectable()
 export class BoardsService {
@@ -612,6 +634,70 @@ export class BoardsService {
     this.realtime.listArchived(input.boardId, list.id);
     return list;
   };
+
+  /** To the other tabs a card that comes back is a card that appears. */
+  restoreCard = async (actor: TokenUser, input: CardInput<typeof restoreCardOp>): Promise<Card> => {
+    const card = await this.hydrate(
+      await restoreCardOp(this.storeFor(input.boardId, actor), withActor(input, actor)),
+    );
+    this.realtime.cardCreated(input.boardId, card);
+    return card;
+  };
+
+  /** The list first and then its cards, each with the event a new one would have. */
+  restoreList = async (
+    actor: TokenUser,
+    input: CardInput<typeof restoreListOp>,
+  ): Promise<ListRow> => {
+    const list = await restoreListOp(this.storeFor(input.boardId, actor), withActor(input, actor));
+    const cards = await this.prisma.card.findMany({ where: { listId: list.id, archivedAt: null } });
+    this.realtime.listCreated(input.boardId, toListHeader(list, cards.length));
+    for (const card of cards) {
+      this.realtime.cardCreated(input.boardId, await this.hydrate(card));
+    }
+    return list;
+  };
+
+  async archive(boardId: string, userId: string): Promise<BoardArchive> {
+    await this.require(boardId, userId, 'board.read');
+    return readArchive(this.prisma, boardId);
+  }
+
+  async createLabel(boardId: string, actor: TokenUser, name: string): Promise<Label> {
+    await this.require(boardId, actor.id, 'card.update');
+    const existing = await this.prisma.label.findMany({
+      where: { boardId },
+      select: { colorSlot: true },
+    });
+    if (existing.length >= MAX_LABELS) {
+      throw new ConflictException(`A board can have at most ${MAX_LABELS} labels.`);
+    }
+    // The slot the board uses least, so the first eight labels all look different.
+    const used = Array.from(
+      { length: LABEL_COLORS },
+      (_, slot) => existing.filter(({ colorSlot }) => colorSlot === slot).length,
+    );
+    try {
+      const label = await this.prisma.label.create({
+        data: { boardId, name, colorSlot: used.indexOf(Math.min(...used)) },
+        select: { id: true, name: true, colorSlot: true },
+      });
+      this.realtime.labelCreated(boardId, label);
+      return label;
+    } catch (error) {
+      if (isUniqueViolation(error, LABEL_NAME_UNIQUE)) {
+        throw new ConflictException('This board already has a label with that name.');
+      }
+      throw error;
+    }
+  }
+
+  /** Off the board and off every card that wore it. Twice is the same as once. */
+  async deleteLabel(boardId: string, actor: TokenUser, labelId: string): Promise<void> {
+    await this.require(boardId, actor.id, 'card.update');
+    await this.prisma.label.deleteMany({ where: { id: labelId, boardId } });
+    this.realtime.labelDeleted(boardId, labelId);
+  }
 
   /** Live cards in a list, for the WIP words on a broadcast header. */
   private cardCount(listId: string): Promise<number> {

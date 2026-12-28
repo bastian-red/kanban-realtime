@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type JSX } from 'react';
 
 /**
- * A button for something the app cannot undo. The first press asks, in words, and the
+ * A button for something that takes a thing away from everybody. The first press asks, in words, and the
  * focus goes to the way out, so a double click or a repeated Enter changes nothing.
  */
 export function ConfirmButton({

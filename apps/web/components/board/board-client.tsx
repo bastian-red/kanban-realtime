@@ -28,8 +28,10 @@ import { useBoardSocket } from '../../lib/use-board-socket';
 import { Notice } from '../notice';
 import { PresenceBar } from '../presence-bar';
 import { ActivityFeed } from './activity-feed';
+import { ArchivePanel } from './archive-panel';
 import { Column, type ColumnActions } from './column';
 import { Composer } from './composer';
+import { LabelsPanel } from './labels-panel';
 import { MembersPanel } from './members-panel';
 
 /**
@@ -249,10 +251,14 @@ export function BoardClient({
     () => ({
       addCard: (listId, title) =>
         send(CLIENT_EVENTS.cardCreate, { boardId: board.id, listId, title }),
-      saveCard: async (card, title, dueOn) => {
+      saveCard: async (card, title, dueOn, labelIds) => {
+        const before = card.labels.map((label) => label.id);
+        const sameLabels =
+          before.length === labelIds.length && before.every((id) => labelIds.includes(id));
         const changed = {
           ...(title === card.title ? {} : { title }),
           ...(dueOn === (card.dueOn ?? '') ? {} : { dueOn: dueOn || null }),
+          ...(sameLabels ? {} : { labelIds }),
         };
         const ok =
           Object.keys(changed).length === 0 ||
@@ -289,6 +295,9 @@ export function BoardClient({
     }),
     [board.id, send],
   );
+
+  // The archive changed when somebody archived or restored something, here or elsewhere.
+  const lastArchiveChange = activity.find(({ type }) => /archived|restored/.test(type))?.id ?? null;
 
   const feed = useMemo(() => activity.slice(0, 40), [activity]);
 
@@ -367,6 +376,7 @@ export function BoardClient({
               <Column
                 key={list.id}
                 list={list}
+                labels={board.labels}
                 dueFor={dueFor}
                 canEdit={canEdit}
                 canManage={canManageLists}
@@ -399,6 +409,19 @@ export function BoardClient({
       </div>
 
       <div className="board-foot">
+        <LabelsPanel
+          boardId={board.id}
+          labels={board.labels}
+          canEdit={can(board.role, 'card.update')}
+          onChange={dispatch}
+        />
+        <ArchivePanel
+          boardId={board.id}
+          canRestore={can(board.role, 'card.archive')}
+          timeZone={user.timeZone}
+          lastChange={lastArchiveChange}
+          onRestored={resync}
+        />
         <MembersPanel
           boardId={board.id}
           members={board.members}

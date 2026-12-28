@@ -75,10 +75,12 @@ const VERBS: Record<Activity['type'], string> = {
   'list.renamed': 'changed the list',
   'list.moved': 'moved the list',
   'list.archived': 'archived the list',
+  'list.restored': 'brought back the list',
   'card.created': 'added',
   'card.updated': 'edited',
   'card.moved': 'moved',
   'card.archived': 'archived',
+  'card.restored': 'brought back',
 };
 
 function verbFor(type: Activity['type']): string {

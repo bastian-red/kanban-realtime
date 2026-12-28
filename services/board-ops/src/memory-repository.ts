@@ -343,6 +343,13 @@ export class MemoryRepository implements BoardRepository {
         card.version += 1;
         return { ...card };
       },
+      restoreCard: async (cardId) => {
+        const card = this.cards.find((row) => row.id === cardId);
+        if (!card) return null;
+        card.archivedAt = null;
+        card.version += 1;
+        return { ...card };
+      },
       insertList: async ({ boardId, name, position, wipLimit }) => {
         if (this.shouldCollide()) throw positionCollisionError();
         const list: ListRow = {
@@ -374,6 +381,12 @@ export class MemoryRepository implements BoardRepository {
         const list = this.lists.find((row) => row.id === listId);
         if (!list) return null;
         list.archivedAt = new Date();
+        return { ...list };
+      },
+      restoreList: async (listId) => {
+        const list = this.lists.find((row) => row.id === listId);
+        if (!list) return null;
+        list.archivedAt = null;
         return { ...list };
       },
       appendActivity: async (activity: NewActivity) => {

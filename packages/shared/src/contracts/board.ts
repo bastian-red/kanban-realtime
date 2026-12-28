@@ -25,6 +25,7 @@ import {
   cardTitleSchema,
   idSchema,
   instantSchema,
+  labelNameInputSchema,
   listNameInputSchema,
   listNameSchema,
   personNameInputSchema,
@@ -250,6 +251,9 @@ export const updateListSchema = z.object({
   wipLimit: wipLimitSchema.optional(),
 });
 
+/** The colour is not sent: the server gives out the slot the board uses least. */
+export const createLabelSchema = z.object({ name: labelNameInputSchema });
+
 export const createCardSchema = z.object({
   listId: idSchema,
   title: cardTitleInputSchema,
@@ -320,6 +324,28 @@ export const moveListSchema = z.object({
   beforeListId: idSchema.nullable(),
 });
 
+/** What left the board and can come back, newest first. */
+export const boardArchiveSchema = z.object({
+  lists: z.array(
+    z.object({
+      id: idSchema,
+      name: z.string(),
+      cardCount: z.number().int().nonnegative(),
+      archivedAt: instantSchema,
+    }),
+  ),
+  cards: z.array(
+    z.object({
+      id: idSchema,
+      title: z.string(),
+      listName: z.string(),
+      /** Its list has to come back first: a card is never without a column. */
+      listArchived: z.boolean(),
+      archivedAt: instantSchema,
+    }),
+  ),
+});
+
 // --- Activity ---------------------------------------------------------------
 
 /**
@@ -340,10 +366,12 @@ export const activityTypeSchema = z.enum([
   'list.renamed',
   'list.moved',
   'list.archived',
+  'list.restored',
   'card.created',
   'card.updated',
   'card.moved',
   'card.archived',
+  'card.restored',
 ]);
 
 export const activitySchema = z.object({
@@ -384,6 +412,7 @@ export type Member = z.infer<typeof memberSchema>;
 export type AddMember = z.infer<typeof addMemberSchema>;
 export type UpdateMember = z.infer<typeof updateMemberSchema>;
 export type Label = z.infer<typeof labelSchema>;
+export type BoardArchive = z.infer<typeof boardArchiveSchema>;
 export type Card = z.infer<typeof cardSchema>;
 export type ListHeader = z.infer<typeof listHeaderSchema>;
 export type List = z.infer<typeof listSchema>;

@@ -1,4 +1,4 @@
-import type { Board, Card, CardMoved, ListHeader, Member } from '@kan/shared';
+import type { Board, Card, CardMoved, Label, ListHeader, Member } from '@kan/shared';
 import { wipStateFor } from '@kan/shared';
 
 /**
@@ -38,6 +38,8 @@ export type BoardEvent =
   | { type: 'board.state'; board: Board }
   | { type: 'board.renamed'; name: string }
   | { type: 'member.changed'; members: Member[] }
+  | { type: 'label.created'; label: Label }
+  | { type: 'label.deleted'; labelId: string }
   | { type: 'list.created'; list: ListHeader }
   | { type: 'list.updated'; list: ListHeader }
   | { type: 'list.moved'; listId: string; position: string }
@@ -144,6 +146,25 @@ export function reduce(board: Board, event: BoardEvent): Board {
 
     case 'member.changed':
       return { ...board, members: event.members };
+
+    case 'label.created':
+      if (board.labels.some((label) => label.id === event.label.id)) return board;
+      return {
+        ...board,
+        labels: [...board.labels, event.label].sort((a, b) => a.name.localeCompare(b.name)),
+      };
+
+    case 'label.deleted': {
+      const others = (labels: Label[]): Label[] => labels.filter(({ id }) => id !== event.labelId);
+      return {
+        ...board,
+        labels: others(board.labels),
+        lists: board.lists.map((list) => ({
+          ...list,
+          cards: list.cards.map((card) => ({ ...card, labels: others(card.labels) })),
+        })),
+      };
+    }
 
     case 'list.created': {
       // Idempotent: the creator applies its own broadcast too, and a list added

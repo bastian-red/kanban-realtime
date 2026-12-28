@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 
 import { isBlank } from '@kan/shared';
 
@@ -33,6 +33,7 @@ export function Composer({
   maxLength = 200,
   defaultOpen = false,
   extra,
+  children,
   onCancel,
   onSubmit,
 }: {
@@ -53,6 +54,8 @@ export function Composer({
   defaultOpen?: boolean;
   /** A second, optional value edited with the first: a card's due date, a list's limit. */
   extra?: { label: string; hint: string; type: 'date' | 'number'; initialValue: string };
+  /** More fields, saved with the same button. The caller holds their values. */
+  children?: ReactNode;
   /** Closing an always-open form is the parent's job: there is no trigger to go back to. */
   onCancel?: () => void;
   /** Resolves when the server has answered. The form stays open on failure. */
@@ -173,6 +176,7 @@ export function Composer({
           </p>
         </div>
       )}
+      {children}
       <div className="row">
         <button type="submit" className="button button-primary button-small" disabled={pending}>
           {pending ? 'Saving…' : submitLabel}

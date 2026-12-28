@@ -20,6 +20,8 @@ import {
   cardMovedSchema,
   cardUpdatedSchema,
   listArchivedSchema,
+  labelCreatedSchema,
+  labelDeletedSchema,
   listCreatedSchema,
   listMovedSchema,
   listUpdatedSchema,
@@ -197,6 +199,12 @@ export function useBoardSocket(options: UseBoardSocketOptions): BoardSocket {
     );
     on(SERVER_EVENTS.memberChanged, memberChangedSchema, (payload) =>
       onEventRef.current({ type: 'member.changed', members: payload.members as Member[] }),
+    );
+    on(SERVER_EVENTS.labelCreated, labelCreatedSchema, (payload) =>
+      onEventRef.current({ type: 'label.created', label: payload.label }),
+    );
+    on(SERVER_EVENTS.labelDeleted, labelDeletedSchema, (payload) =>
+      onEventRef.current({ type: 'label.deleted', labelId: payload.labelId }),
     );
     on(SERVER_EVENTS.listCreated, listCreatedSchema, (payload) =>
       onEventRef.current({ type: 'list.created', list: payload.list as ListHeader }),

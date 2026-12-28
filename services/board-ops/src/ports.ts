@@ -166,6 +166,9 @@ export interface BoardTx {
 
   archiveCard(input: { cardId: string; expectedVersion: number }): Promise<CardRow | null>;
 
+  /** Back on its list at the position it kept: an archived row never gives it up. */
+  restoreCard(cardId: string): Promise<CardRow | null>;
+
   insertList(input: {
     boardId: string;
     name: string;
@@ -182,6 +185,8 @@ export interface BoardTx {
   moveList(input: { listId: string; position: string }): Promise<ListRow | null>;
 
   archiveList(listId: string): Promise<ListRow | null>;
+
+  restoreList(listId: string): Promise<ListRow | null>;
 
   appendActivity(activity: NewActivity): Promise<ActivityRow>;
 }

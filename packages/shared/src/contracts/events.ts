@@ -29,6 +29,7 @@ import {
   activitySchema,
   boardSchema,
   cardSchema,
+  labelSchema,
   listHeaderSchema,
   listSchema,
   memberSchema,
@@ -83,6 +84,8 @@ export const SERVER_EVENTS = {
   cardUpdated: 'card.updated',
   cardMoved: 'card.moved',
   cardArchived: 'card.archived',
+  labelCreated: 'label.created',
+  labelDeleted: 'label.deleted',
   memberChanged: 'member.changed',
   activityAppended: 'activity.appended',
   presenceChanged: 'presence.changed',
@@ -289,6 +292,9 @@ export const cardArchivedSchema = z.object({
   cardId: idSchema,
   listId: idSchema,
 });
+
+export const labelCreatedSchema = z.object({ label: labelSchema });
+export const labelDeletedSchema = z.object({ labelId: idSchema });
 
 export const memberChangedSchema = z.object({
   boardId: idSchema,

@@ -1,13 +1,95 @@
 'use client';
 
-import type { JSX } from 'react';
-import type { Card, Due } from '@kan/shared';
+import { useState, type JSX } from 'react';
+import type { Card, Due, Label } from '@kan/shared';
 import { dueLabel } from '@kan/shared';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 import { ConfirmButton } from '../confirm-button';
 import { Composer } from './composer';
+
+/** The most labels the contract lets a card carry. */
+const MAX_CARD_LABELS = 8;
+
+/** The open card: its title, its date and its labels, saved together. */
+function CardEditor({
+  card,
+  boardLabels,
+  onCancel,
+  onSave,
+  onArchive,
+}: {
+  card: Card;
+  boardLabels: Label[];
+  onCancel: () => void;
+  onSave: (card: Card, title: string, dueOn: string, labelIds: string[]) => Promise<boolean>;
+  onArchive: (card: Card) => Promise<boolean>;
+}): JSX.Element {
+  const [picked, setPicked] = useState(() => card.labels.map((label) => label.id));
+  // A label somebody deletes while the card is open is no longer there to be saved.
+  const labelIds = picked.filter((id) => boardLabels.some((label) => label.id === id));
+
+  return (
+    <>
+      <Composer
+        label={`Rename ${card.title}`}
+        buttonLabel="Rename"
+        initialValue={card.title}
+        submitLabel="Save"
+        // Already open: the card is in editing mode because somebody clicked
+        // its title, and a button to reveal the field they just asked for is
+        // one click too many.
+        defaultOpen
+        extra={{
+          label: 'Due date',
+          hint: 'Leave it empty for no date.',
+          type: 'date',
+          initialValue: card.dueOn ?? '',
+        }}
+        onCancel={onCancel}
+        onSubmit={(title, dueOn) => onSave(card, title, dueOn, labelIds)}
+      >
+        <fieldset className="label-picker">
+          <legend>Labels</legend>
+          {boardLabels.length === 0 ? (
+            <p className="field-hint">
+              This board has none yet. Add them under <a href="#labels">Labels</a>, below the board.
+            </p>
+          ) : (
+            boardLabels.map((label) => {
+              const checked = labelIds.includes(label.id);
+              return (
+                <label key={label.id} className="label-option">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={!checked && labelIds.length >= MAX_CARD_LABELS}
+                    onChange={() =>
+                      setPicked(
+                        checked
+                          ? labelIds.filter((id) => id !== label.id)
+                          : [...labelIds, label.id],
+                      )
+                    }
+                  />
+                  <span className={`label-chip hue-${label.colorSlot}`}>{label.name}</span>
+                </label>
+              );
+            })
+          )}
+        </fieldset>
+      </Composer>
+      <ConfirmButton
+        label="Archive"
+        name={card.title}
+        question="Archive this card? It leaves the board for everyone. You can bring it back from Archived, below the board."
+        quiet
+        onConfirm={() => void onArchive(card)}
+      />
+    </>
+  );
+}
 
 /**
  * One card, draggable by pointer and by keyboard.
@@ -30,6 +112,7 @@ import { Composer } from './composer';
  */
 export function BoardCard({
   card,
+  boardLabels,
   due,
   disabled,
   editing,
@@ -38,12 +121,13 @@ export function BoardCard({
   onArchive,
 }: {
   card: Card;
+  boardLabels: Label[];
   due: Due;
   /** Viewers cannot move or edit. dnd-kit is told, so the handle is not a drag source. */
   disabled: boolean;
   editing: boolean;
   onEdit: (cardId: string | null) => void;
-  onSave: (card: Card, title: string, dueOn: string) => Promise<boolean>;
+  onSave: (card: Card, title: string, dueOn: string, labelIds: string[]) => Promise<boolean>;
   onArchive: (card: Card) => Promise<boolean>;
 }): JSX.Element {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
@@ -59,33 +143,13 @@ export function BoardCard({
       className={isDragging ? 'card card-dragging' : 'card'}
     >
       {editing ? (
-        <>
-          <Composer
-            label={`Rename ${card.title}`}
-            buttonLabel="Rename"
-            initialValue={card.title}
-            submitLabel="Save"
-            // Already open: the card is in editing mode because somebody clicked
-            // its title, and a button to reveal the field they just asked for is
-            // one click too many.
-            defaultOpen
-            extra={{
-              label: 'Due date',
-              hint: 'Leave it empty for no date.',
-              type: 'date',
-              initialValue: card.dueOn ?? '',
-            }}
-            onCancel={() => onEdit(null)}
-            onSubmit={(title, dueOn) => onSave(card, title, dueOn)}
-          />
-          <ConfirmButton
-            label="Archive"
-            name={card.title}
-            question="Archive this card? It leaves the board for everyone, and the app cannot bring it back."
-            quiet
-            onConfirm={() => void onArchive(card)}
-          />
-        </>
+        <CardEditor
+          card={card}
+          boardLabels={boardLabels}
+          onCancel={() => onEdit(null)}
+          onSave={onSave}
+          onArchive={onArchive}
+        />
       ) : (
         <>
           <div className="card-top">

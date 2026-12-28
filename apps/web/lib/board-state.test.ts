@@ -37,6 +37,28 @@ const header = (id: string, position: string, wipLimit: number | null = null): L
   wip: { state: 'none', label: '0 cards' },
 });
 
+describe('labels', () => {
+  const bug = { id: 'lab1', name: 'Bug', colorSlot: 0 };
+
+  it('adds a label once, in order of name', () => {
+    const urgent = { id: 'lab2', name: 'Urgent', colorSlot: 1 };
+    let state = reduce(board(), { type: 'label.created', label: urgent });
+    state = reduce(state, { type: 'label.created', label: bug });
+    state = reduce(state, { type: 'label.created', label: bug });
+    expect(state.labels).toEqual([bug, urgent]);
+  });
+
+  it('takes a deleted label off the cards that wore it', () => {
+    let state = reduce(board(), { type: 'label.created', label: bug });
+    const worn = { ...cardOf(state, 'c1')!, labels: [bug], version: 2 };
+    state = reduce(state, { type: 'card.updated', card: worn });
+    expect(cardOf(state, 'c1')?.labels).toEqual([bug]);
+    state = reduce(state, { type: 'label.deleted', labelId: 'lab1' });
+    expect(state.labels).toEqual([]);
+    expect(cardOf(state, 'c1')?.labels).toEqual([]);
+  });
+});
+
 function board(): Board {
   return {
     id: 'b1',

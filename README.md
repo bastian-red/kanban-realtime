@@ -2,7 +2,8 @@
 
 [![CI](https://github.com/bastian-red/kanban-realtime/actions/workflows/ci.yml/badge.svg)](https://github.com/bastian-red/kanban-realtime/actions/workflows/ci.yml)
 
-Boards, lists and cards with drag and drop, live sync across every open browser,
+Boards, lists and cards with drag and drop, coloured labels, an archive that things come
+back from, live sync across every open browser,
 presence, per-board roles and a permanent activity history. Next.js 16, NestJS 11 and a
 Socket.io gateway over PostgreSQL 16 and Redis 7, in a pnpm/Turborepo monorepo.
 
@@ -247,21 +248,21 @@ docker compose -f infra/docker-compose.yml --profile app up -d --build
 Five lanes, different budgets.
 
 ```bash
-pnpm test                  # gate lane: 793 unit tests, no network, no database
+pnpm test                  # gate lane: 823 unit tests, no network, no database
 pnpm env:contract          # the environment contract, free and instant
 pnpm scan:invisible        # a character you cannot see is a bug you cannot review
 ./scripts/dev-smoke.sh     # boots the documented `pnpm dev` and asserts a live board
 ./scripts/integration.sh   # real Postgres, real Redis, TWO gateway processes
-./scripts/e2e.sh           # Playwright: Chromium + Firefox, 126 specs including axe
+./scripts/e2e.sh           # Playwright: Chromium + Firefox, 132 specs including axe
 ```
 
 | Lane        | Count | What only it can prove                                                |
 | ----------- | ----- | --------------------------------------------------------------------- |
-| Unit        | 793   | ordering arithmetic, the permission matrix, the board reducer         |
+| Unit        | 823   | ordering arithmetic, the permission matrix, the board reducer         |
 | Environment | 1     | every name the code reads is declared and documented                  |
 | Dev smoke   | 1     | the README's own command produces a working, live app                 |
-| Integration | 48    | concurrency, the optimistic lock, cross-replica delivery, TTLs        |
-| E2E         | 126   | the flows a person performs, in two engines, with zero axe violations |
+| Integration | 53    | concurrency, the optimistic lock, cross-replica delivery, TTLs        |
+| E2E         | 132   | the flows a person performs, in two engines, with zero axe violations |
 
 Three things this suite does deliberately:
 
