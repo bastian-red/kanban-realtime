@@ -92,6 +92,10 @@ export function Composer({
   useEffect(() => {
     if (open || !restoreFocus.current) return;
     restoreFocus.current = false;
+    // The form took the focus with it when it went, which leaves it on `<body>`. Anywhere
+    // else, the person moved on while the server was answering: taking them back would cut
+    // off what they are typing, and scroll the board away from under a click.
+    if (document.activeElement !== document.body) return;
     triggerRef.current?.focus();
   }, [open]);
 

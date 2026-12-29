@@ -253,7 +253,7 @@ pnpm env:contract          # the environment contract, free and instant
 pnpm scan:invisible        # a character you cannot see is a bug you cannot review
 ./scripts/dev-smoke.sh     # boots the documented `pnpm dev` and asserts a live board
 ./scripts/integration.sh   # real Postgres, real Redis, TWO gateway processes
-./scripts/e2e.sh           # Playwright: Chromium + Firefox, 132 specs including axe
+./scripts/e2e.sh           # Playwright: Chromium + Firefox, 138 specs including axe
 ```
 
 | Lane        | Count | What only it can prove                                                |
@@ -262,7 +262,7 @@ pnpm scan:invisible        # a character you cannot see is a bug you cannot revi
 | Environment | 1     | every name the code reads is declared and documented                  |
 | Dev smoke   | 1     | the README's own command produces a working, live app                 |
 | Integration | 53    | concurrency, the optimistic lock, cross-replica delivery, TTLs        |
-| E2E         | 132   | the flows a person performs, in two engines, with zero axe violations |
+| E2E         | 138   | the flows a person performs, in two engines, with zero axe violations |
 
 Three things this suite does deliberately:
 
